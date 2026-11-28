@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { IncidentAnalyticsService } from './incident-analytics.service';
 
 export interface McpContextSchema {
   mcp_resource_uri: string;
@@ -76,10 +77,39 @@ export class McpService {
       where: { urgency: 'HIGH', status: { in: ['OPEN', 'IN_PROGRESS', 'PENDING_CONFIRM'] } },
     });
 
-    const categoryBreakdown = await prisma.incident.groupBy({
-      by: ['category'],
-      _count: { id: true },
-    });
+    const [categoryBreakdown, resolvedForMttr, excludedMttrIds, webhookSuccess, webhookFailed] = await Promise.all([
+      prisma.incident.groupBy({
+        by: ['category'],
+        _count: { id: true },
+      }),
+      prisma.incident.findMany({
+        where: {
+          status: { in: ['RESOLVED', 'CLOSED'] },
+          closedAt: { not: null },
+        },
+        select: { id: true, createdAt: true, closedAt: true },
+      }),
+      IncidentAnalyticsService.getMttrExcludedIds(),
+      prisma.notificationLog.count({
+        where: { channel: { in: ['TEAMS', 'CUSTOM_API'] }, status: 'SUCCESS' },
+      }),
+      prisma.notificationLog.count({
+        where: { channel: { in: ['TEAMS', 'CUSTOM_API'] }, status: 'FAILED' },
+      }),
+    ]);
+
+    const mttrHoursList = resolvedForMttr
+      .filter((r) => !excludedMttrIds.has(r.id))
+      .map((r) => (r.closedAt ? (r.closedAt.getTime() - r.createdAt.getTime()) / 3600000 : -1))
+      .filter((h) => h >= 0);
+    const meanTimeToResolveHours =
+      mttrHoursList.length > 0
+        ? Math.round((mttrHoursList.reduce((acc, h) => acc + h, 0) / mttrHoursList.length) * 10) / 10
+        : null;
+
+    const webhookTotal = webhookSuccess + webhookFailed;
+    const webhookDeliveryPercent =
+      webhookTotal > 0 ? Math.round((webhookSuccess / webhookTotal) * 1000) / 10 : null;
 
     return {
       overview: {
@@ -102,9 +132,8 @@ export class McpService {
         count: c._count.id,
       })),
       kpiBaseline: {
-        meanTimeToAcknowledgeMins: 4.8,
-        slaCompliancePercent: 94.2,
-        teamsWebhookDeliveryPercent: 100,
+        meanTimeToResolveHours,
+        webhookDeliveryPercent,
         mcpVectorCorpusCount: total,
       },
     };

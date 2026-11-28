@@ -13,16 +13,17 @@ import { IncidentService } from '../lib/services/incident.service';
 import { McpService } from '../lib/services/mcp.service';
 import { KmExportService } from '../lib/services/km-export.service';
 
-export const server = new McpServer({
-  name: 'incidenthub-mcp-server',
-  version: '1.0.0',
-});
+export function createMcpServer(): McpServer {
+  const mcpServer = new McpServer({
+    name: 'incidenthub-mcp-server',
+    version: '1.0.0',
+  });
 
 /**
  * Tool 1: search_incidents
  * Search historical IT incidents and resolutions by keyword, category, urgency, or status.
  */
-server.tool(
+mcpServer.tool(
   'search_incidents',
   'Search historical IT incidents by keywords, category, urgency, or status. Returns matching incidents with resolution summaries when available.',
   {
@@ -78,7 +79,7 @@ server.tool(
  * Tool 2: get_incident_detail
  * Get full diagnostic context, description, error dump metadata, and sanitized root-cause notes.
  */
-server.tool(
+mcpServer.tool(
   'get_incident_detail',
   'Retrieve full diagnostic context, description, error dump metadata, and sanitized root-cause resolution notes for a specific incident ticket.',
   {
@@ -125,7 +126,7 @@ server.tool(
  * Tool 3: get_knowledge_insights
  * Retrieve operational KPI telemetry, category volume, and recurring issue clusters/bottlenecks.
  */
-server.tool(
+mcpServer.tool(
   'get_knowledge_insights',
   'Retrieve operational KPI telemetry, resolution rates, category volume distribution, and recurring issue clusters/bottlenecks across the incident database.',
   {},
@@ -161,7 +162,7 @@ server.tool(
  * Export an incident as a clean, standardized Markdown Knowledge Management (KM) article.
  * Perfect for ingestion into Agent RAG or vector database.
  */
-server.tool(
+mcpServer.tool(
   'export_km_article',
   'Export an incident as a standardized, clean Markdown Knowledge Base article with YAML frontmatter metadata, symptoms, and root cause analysis.',
   {
@@ -191,7 +192,7 @@ server.tool(
 /**
  * Resource 1: Single Incident Context URI
  */
-server.resource(
+mcpServer.resource(
   'incident-context',
   new ResourceTemplate('incidenthub://incidents/{ticketNo}', { list: undefined }),
   async (uri, { ticketNo }) => {
@@ -216,7 +217,7 @@ server.resource(
 /**
  * Resource 2: Knowledge Base Corpus (Resolved Incidents in JSON format)
  */
-server.resource('resolved-corpus', 'incidenthub://kb/resolved', async (uri) => {
+mcpServer.resource('resolved-corpus', 'incidenthub://kb/resolved', async (uri) => {
   const resolved = await prisma.incident.findMany({
     where: { status: { in: ['RESOLVED', 'CLOSED'] } },
     orderBy: { closedAt: 'desc' },
@@ -239,7 +240,7 @@ server.resource('resolved-corpus', 'incidenthub://kb/resolved', async (uri) => {
 /**
  * Resource 3: Single Incident KM Markdown Article
  */
-server.resource(
+mcpServer.resource(
   'incident-km-article',
   new ResourceTemplate('incidenthub://km/articles/{ticketNo}', { list: undefined }),
   async (uri, { ticketNo }) => {
@@ -264,7 +265,7 @@ server.resource(
 /**
  * Resource 4: Bulk KM Markdown Corpus (For RAG vector indexing)
  */
-server.resource('km-markdown-corpus', 'incidenthub://km/corpus', async (uri) => {
+mcpServer.resource('km-markdown-corpus', 'incidenthub://km/corpus', async (uri) => {
   const resolved = await prisma.incident.findMany({
     where: { status: { in: ['RESOLVED', 'CLOSED'] } },
     orderBy: { closedAt: 'desc' },
@@ -282,6 +283,11 @@ server.resource('km-markdown-corpus', 'incidenthub://km/corpus', async (uri) => 
     ],
   };
 });
+
+  return mcpServer;
+}
+
+export const server = createMcpServer();
 
 // Run server when executed directly as CLI script
 if (require.main === module || process.argv[1]?.endsWith('server.ts') || process.argv[1]?.endsWith('server.js')) {

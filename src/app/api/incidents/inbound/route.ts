@@ -8,7 +8,8 @@ import { checkApiAccess } from '@/lib/api-guard';
  * GET /api/incidents/inbound
  * Returns usage documentation and sample JSON payload for external systems
  */
-export async function GET() {
+export async function GET(req?: NextRequest) {
+  const baseUrl = (req ? EmailService.resolvePortalUrl(req) : undefined) || 'http://localhost:3000';
   return NextResponse.json({
     endpoint: '/api/incidents/inbound',
     method: 'POST',
@@ -24,7 +25,7 @@ export async function GET() {
       contactInfo: 'noc-alerts@internal.company',
       category: 'Database',
     },
-    curlExample: `curl -X POST http://localhost:3000/api/incidents/inbound -H "Content-Type: application/json" -H "x-api-key: <YOUR_API_KEY>" -d '{"title":"High CPU Alert","description":"Server overload","urgency":"HIGH"}'`,
+    curlExample: `curl -X POST ${baseUrl}/api/incidents/inbound -H "Content-Type: application/json" -H "x-api-key: <YOUR_API_KEY>" -d '{"title":"High CPU Alert","description":"Server overload","urgency":"HIGH"}'`,
   });
 }
 

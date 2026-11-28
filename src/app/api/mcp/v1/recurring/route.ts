@@ -3,7 +3,7 @@ import { McpService } from '@/lib/services/mcp.service';
 import { checkApiAccess } from '@/lib/api-guard';
 
 export async function GET(req: NextRequest) {
-  const denied = await checkApiAccess(req, { checkMcpEnabled: true });
+  const denied = await checkApiAccess(req, { checkMcpEnabled: true, requireAuth: true });
   if (denied) return denied;
 
   try {

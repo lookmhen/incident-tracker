@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { WebhookService } from '@/lib/services/webhook.service';
+import { EmailService } from '@/lib/services/email.service';
 import { checkApiAccess } from '@/lib/api-guard';
 
 /**
  * GET /api/events/notify
  * Returns usage documentation and sample POST payload for this endpoint
  */
-export async function GET() {
+export async function GET(req?: NextRequest) {
+  const baseUrl = (req ? EmailService.resolvePortalUrl(req) : undefined) || 'http://localhost:3000';
   return NextResponse.json({
     endpoint: '/api/events/notify',
     method: 'POST',
@@ -21,7 +23,7 @@ export async function GET() {
       incident_type: 'SAP Basis',
       webhookUrl: '(Optional: specify custom webhook url, or omit to use server default WEBHOOK_URL)',
     },
-    curlExample: `curl -X POST http://localhost:3000/api/events/notify -H "Content-Type: application/json" -H "x-api-key: <YOUR_API_KEY>" -d '{"detail":"ทดสอบแจ้งเตือน","urgency":"HIGH","incident_type":"Network"}'`,
+    curlExample: `curl -X POST ${baseUrl}/api/events/notify -H "Content-Type: application/json" -H "x-api-key: <YOUR_API_KEY>" -d '{"detail":"ทดสอบแจ้งเตือน","urgency":"HIGH","incident_type":"Network"}'`,
   });
 }
 

@@ -400,19 +400,20 @@ export default function IntegrationsSecurityHubPage() {
 
   const getSnippetCode = () => {
     const key = mcpSec.apiKey || 'ihub_live_xxxxxxxxxxxxxxxxxxxx';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
     switch (codeLang) {
       case 'curl':
-        return `curl -X GET "http://localhost:3000/api/mcp/v1/context" \\\n  -H "x-api-key: ${key}"`;
+        return `curl -X GET "${origin}/api/mcp/v1/context" \\\n  -H "x-api-key: ${key}"`;
       case 'python':
-        return `import requests\n\nheaders = {"x-api-key": "${key}"}\nres = requests.get("http://localhost:3000/api/mcp/v1/context", headers=headers)\nprint(res.json())`;
+        return `import requests\n\nheaders = {"x-api-key": "${key}"}\nres = requests.get("${origin}/api/mcp/v1/context", headers=headers)\nprint(res.json())`;
       case 'js':
-        return `const res = await fetch("http://localhost:3000/api/mcp/v1/context", {\n  headers: { "x-api-key": "${key}" }\n});\nconst data = await res.json();`;
+        return `const res = await fetch("${origin}/api/mcp/v1/context", {\n  headers: { "x-api-key": "${key}" }\n});\nconst data = await res.json();`;
       case 'mcp':
         return JSON.stringify(
           {
             mcpServers: {
               'incident-hub': {
-                url: 'http://localhost:3000/api/mcp/v1/context',
+                url: `${origin}/api/mcp`,
                 headers: {
                   'x-api-key': key,
                 },
@@ -423,9 +424,9 @@ export default function IntegrationsSecurityHubPage() {
           2
         );
       case 'patch':
-        return `curl -X PATCH "http://localhost:3000/api/incidents/INC-202610-001" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${key}" \\\n  -d '{"status":"RESOLVED","resolution":"Restarted service and verified connectivity."}'`;
+        return `curl -X PATCH "${origin}/api/incidents/INC-202610-001" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${key}" \\\n  -d '{"status":"RESOLVED","category":"Application","rootCause":"System > Service Crash","resolution":"Restarted service and verified connectivity."}'`;
       case 'inbound':
-        return `# Inbound Incident API (from external monitoring / alerting systems)\ncurl -X POST "http://localhost:3000/api/incidents/inbound" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${key}" \\\n  -d '{\n    "title": "High CPU Alert",\n    "description": "Host db-primary CPU > 95% threshold for 5m",\n    "urgency": "HIGH",\n    "reporterName": "Zabbix Alerting Engine",\n    "department": "Infrastructure",\n    "category": "Database"\n  }'`;
+        return `# Inbound Incident API (from external monitoring / alerting systems)\ncurl -X POST "${origin}/api/incidents/inbound" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${key}" \\\n  -d '{\n    "title": "High CPU Alert",\n    "description": "Host db-primary CPU > 95% threshold for 5m",\n    "urgency": "HIGH",\n    "reporterName": "Zabbix Alerting Engine",\n    "department": "Infrastructure",\n    "category": "Database"\n  }'`;
     }
   };
 
@@ -1004,9 +1005,15 @@ export default function IntegrationsSecurityHubPage() {
               {/* Endpoints List */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                  <div className="text-xs font-mono font-bold text-sky-700">POST /api/mcp</div>
+                  <p className="text-[11px] text-slate-600">
+                    Streamable HTTP MCP Protocol Endpoint สำหรับต่อ Claude Desktop, Cursor หรือ Antigravity ผ่าน URL + x-api-key (รองรับ 4 Tools และ 4 Resources)
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                   <div className="text-xs font-mono font-bold text-sky-700">GET /api/mcp/v1/km</div>
                   <p className="text-[11px] text-slate-600">
-                    Endpoint หลักสำหรับ AI Agent และ Vector DB รองรับ ?format=markdown สำหรับ RAG และ ?format=json สำหรับ Client ทั่วไป
+                    ส่งออกเอกสาร RCA เป็น Markdown Knowledge Article สำหรับ Agent RAG และ Vector DB (รองรับ ?format=markdown และ ?format=json)
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -1014,7 +1021,13 @@ export default function IntegrationsSecurityHubPage() {
                     GET /api/mcp/v1/insights
                   </div>
                   <p className="text-[11px] text-slate-600">
-                    ดึงข้อมูลสรุป KPI, ปริมาณเคสแยกตามหมวดหมู่, และอัตราการแก้ปัญหา (Resolution Rate)
+                    ดึงข้อมูลสรุป KPI, MTTR, ปริมาณเคสแยกตามหมวดหมู่ และอัตราการแก้ปัญหา (Resolution Rate) จากฐานข้อมูลจริง
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                  <div className="text-xs font-mono font-bold text-sky-700">GET /api/mcp/v1/recurring</div>
+                  <p className="text-[11px] text-slate-600">
+                    ดึงรายการกลุ่มปัญหาที่เกิดซ้ำบ่อย (Recurring Clusters) เรียงตามจำนวนเคสในแต่ละหมวดหมู่
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -1040,15 +1053,7 @@ export default function IntegrationsSecurityHubPage() {
                     PATCH /api/incidents/[ticketNo]
                   </div>
                   <p className="text-[11px] text-slate-600">
-                    สั่งอัปเดตสถานะหรือปิดเคส (RESOLVED) พร้อมแนบข้อความวิธีแก้ไขปัญหาจากระบบภายนอก
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">
-                    GET /api/mcp/v1/km
-                  </div>
-                  <p className="text-[11px] text-slate-600">
-                    ส่งออกเอกสาร RCA เป็น Markdown Knowledge Base Article สำหรับ Agent RAG และ Vector Ingestion
+                    สั่งอัปเดตสถานะหรือปิดเคส (RESOLVED) พร้อมแนบหมวดหมู่, Root Cause และข้อความวิธีแก้ไขปัญหาจากระบบภายนอก
                   </p>
                 </div>
               </div>

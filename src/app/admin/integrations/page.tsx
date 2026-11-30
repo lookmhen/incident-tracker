@@ -81,6 +81,7 @@ export default function IntegrationsSecurityHubPage() {
   // Code Snippets Selection & Collapse state
   const [codeExpanded, setCodeExpanded] = useState(true);
   const [selectedEndpointId, setSelectedEndpointId] = useState<string>('mcp');
+  const [codeLang, setCodeLang] = useState<'curl' | 'python' | 'js' | 'mcp'>('mcp');
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
@@ -403,134 +404,146 @@ export default function IntegrationsSecurityHubPage() {
       id: 'mcp',
       method: 'POST',
       path: '/api/mcp',
+      samplePath: '/api/mcp',
       auth: 'x-api-key',
-      label: 'MCP Client Config',
       description:
         'Streamable HTTP MCP Protocol Endpoint (Read-Only) สำหรับต่อ Claude Desktop, Cursor หรือ Antigravity ผ่าน URL + x-api-key (4 Tools, 4 Resources)',
-      snippet: (origin: string, key: string) =>
-        JSON.stringify(
-          {
-            mcpServers: {
-              'incident-hub': {
-                url: `${origin}/api/mcp`,
-                headers: {
-                  'x-api-key': key,
-                },
-              },
-            },
-          },
-          null,
-          2
-        ),
     },
     {
       id: 'km',
       method: 'GET',
       path: '/api/mcp/v1/km',
+      samplePath: '/api/mcp/v1/km?ticketNo=INC-202610-001&format=markdown',
       auth: 'x-api-key',
-      label: 'KM Export',
       description:
         'ส่งออกเอกสาร RCA เป็น Markdown หรือ JSON สำหรับ Agent RAG / Vector DB (รองรับ ?format=markdown, ?format=json, ?ticketNo=...)',
-      snippet: (origin: string, key: string) =>
-        `# Bulk JSON corpus\ncurl -X GET "${origin}/api/mcp/v1/km" \\\n  -H "x-api-key: ${key}"\n\n# Single ticket Markdown\ncurl -X GET "${origin}/api/mcp/v1/km?ticketNo=INC-202610-001&format=markdown" \\\n  -H "x-api-key: ${key}"`,
     },
     {
       id: 'insights',
       method: 'GET',
       path: '/api/mcp/v1/insights',
+      samplePath: '/api/mcp/v1/insights',
       auth: 'x-api-key',
-      label: 'MCP Insights',
       description:
         'ดึงข้อมูลสรุป KPI, MTTR, ปริมาณเคสแยกตามหมวดหมู่ และอัตราการส่ง Webhook จากฐานข้อมูลจริง',
-      snippet: (origin: string, key: string) =>
-        `curl -X GET "${origin}/api/mcp/v1/insights" \\\n  -H "x-api-key: ${key}"`,
     },
     {
       id: 'recurring',
       method: 'GET',
       path: '/api/mcp/v1/recurring',
+      samplePath: '/api/mcp/v1/recurring',
       auth: 'x-api-key',
-      label: 'Recurring Clusters',
       description: 'ดึงรายการกลุ่มปัญหาที่เกิดซ้ำบ่อยเรียงตามจำนวนเคสในแต่ละหมวดหมู่',
-      snippet: (origin: string, key: string) =>
-        `curl -X GET "${origin}/api/mcp/v1/recurring" \\\n  -H "x-api-key: ${key}"`,
     },
     {
       id: 'context',
       method: 'GET',
       path: '/api/mcp/v1/context',
+      samplePath: '/api/mcp/v1/context?ticketNo=INC-202610-001',
       auth: 'x-api-key',
-      label: 'Context Alias',
       description: 'Alias เชื่อมต่อย้อนหลัง ส่งต่อข้อมูล JSON มาตรฐานไปยัง /api/mcp/v1/km?format=json โดยอัตโนมัติ',
-      snippet: (origin: string, key: string) =>
-        `curl -X GET "${origin}/api/mcp/v1/context?ticketNo=INC-202610-001" \\\n  -H "x-api-key: ${key}"`,
     },
     {
       id: 'incidents',
       method: 'GET',
       path: '/api/incidents',
+      samplePath: '/api/incidents?status=OPEN&urgency=HIGH&page=1&limit=20',
       auth: 'x-api-key',
-      label: 'List Incidents',
       description:
         'ค้นหาและดึงรายการเคสแบบ Read-Only รองรับ filter (search, status, urgency, category, department, page, limit)',
-      snippet: (origin: string, key: string) =>
-        `curl -X GET "${origin}/api/incidents?status=OPEN&urgency=HIGH&page=1&limit=20" \\\n  -H "x-api-key: ${key}"`,
     },
     {
       id: 'incident-detail',
       method: 'GET',
       path: '/api/incidents/[ticketNo]',
+      samplePath: '/api/incidents/INC-202610-001',
       auth: 'x-api-key',
-      label: 'Incident Detail',
       description: 'ดึงรายละเอียดเคสรายใบ พร้อมไฟล์แนบและข้อมูลการแก้ไข',
-      snippet: (origin: string, key: string) =>
-        `curl -X GET "${origin}/api/incidents/INC-202610-001" \\\n  -H "x-api-key: ${key}"`,
     },
     {
       id: 'track',
       method: 'GET',
       path: '/api/track/[ticketNo]',
+      samplePath: '/api/track/INC-202610-001',
       auth: 'Public',
-      label: 'Public Track',
       description: 'ตรวจสอบสถานะเคสแบบสาธารณะสำหรับผู้แจ้ง (ตัดข้อมูลภายในออกแล้ว)',
-      snippet: (origin: string) => `curl -X GET "${origin}/api/track/INC-202610-001"`,
     },
     {
       id: 'categories',
       method: 'GET',
       path: '/api/categories',
+      samplePath: '/api/categories',
       auth: 'Public',
-      label: 'Categories',
       description: 'ดึงรายชื่อหมวดหมู่ Incident ทั้งหมดพร้อมสีที่ใช้ในระบบ',
-      snippet: (origin: string) => `curl -X GET "${origin}/api/categories"`,
     },
     {
       id: 'root-causes',
       method: 'GET',
       path: '/api/root-causes',
+      samplePath: '/api/root-causes',
       auth: 'Public',
-      label: 'Root Causes',
       description: 'ดึงโครงสร้างหมวดสาเหตุหลัก (Root Cause Taxonomy) ทั้งหมด',
-      snippet: (origin: string) => `curl -X GET "${origin}/api/root-causes"`,
     },
     {
       id: 'departments',
       method: 'GET',
       path: '/api/departments',
+      samplePath: '/api/departments?q=IT',
       auth: 'Public',
-      label: 'Departments',
       description: 'ดึงรายชื่อแผนกทั้งหมดที่จัดรูปแบบมาตรฐานแล้ว (รองรับ ?q=... สำหรับค้นหา)',
-      snippet: (origin: string) => `curl -X GET "${origin}/api/departments?q=IT"`,
     },
   ];
 
   const selectedEndpoint =
     readOnlyApiEndpoints.find((ep) => ep.id === selectedEndpointId) || readOnlyApiEndpoints[0];
 
+  const activeCodeLang: 'curl' | 'python' | 'js' | 'mcp' =
+    selectedEndpoint.id !== 'mcp' && codeLang === 'mcp' ? 'curl' : codeLang;
+
   const getSnippetCode = () => {
     const key = mcpSec.apiKey || 'ihub_live_xxxxxxxxxxxxxxxxxxxx';
     const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    return selectedEndpoint.snippet(origin, key);
+    const url = `${origin}${selectedEndpoint.samplePath}`;
+    const needsKey = selectedEndpoint.auth === 'x-api-key';
+
+    if (selectedEndpoint.id === 'mcp') {
+      if (activeCodeLang === 'mcp') {
+        return JSON.stringify(
+          {
+            mcpServers: {
+              'incident-hub': {
+                url,
+                headers: { 'x-api-key': key },
+              },
+            },
+          },
+          null,
+          2
+        );
+      }
+      if (activeCodeLang === 'curl') {
+        return `curl -X POST "${url}" \\\n  -H "Content-Type: application/json" \\\n  -H "Accept: application/json, text/event-stream" \\\n  -H "x-api-key: ${key}" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'`;
+      }
+      if (activeCodeLang === 'python') {
+        return `import requests\n\nheaders = {\n    "Content-Type": "application/json",\n    "Accept": "application/json, text/event-stream",\n    "x-api-key": "${key}",\n}\npayload = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}\nres = requests.post("${url}", headers=headers, json=payload)\nprint(res.json())`;
+      }
+      return `const res = await fetch("${url}", {\n  method: "POST",\n  headers: {\n    "Content-Type": "application/json",\n    "Accept": "application/json, text/event-stream",\n    "x-api-key": "${key}",\n  },\n  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),\n});\nconst data = await res.json();`;
+    }
+
+    const isMarkdown = selectedEndpoint.samplePath.includes('format=markdown');
+    if (activeCodeLang === 'curl') {
+      return needsKey
+        ? `curl -X GET "${url}" \\\n  -H "x-api-key: ${key}"`
+        : `curl -X GET "${url}"`;
+    }
+    if (activeCodeLang === 'python') {
+      return needsKey
+        ? `import requests\n\nheaders = {"x-api-key": "${key}"}\nres = requests.get("${url}", headers=headers)\nprint(res.${isMarkdown ? 'text' : 'json()'})`
+        : `import requests\n\nres = requests.get("${url}")\nprint(res.json())`;
+    }
+    return needsKey
+      ? `const res = await fetch("${url}", {\n  headers: { "x-api-key": "${key}" },\n});\nconst data = await res.${isMarkdown ? 'text()' : 'json()'};`
+      : `const res = await fetch("${url}");\nconst data = await res.json();`;
   };
 
   if (loading) {
@@ -1115,6 +1128,8 @@ export default function IntegrationsSecurityHubPage() {
                       type="button"
                       onClick={() => {
                         setSelectedEndpointId(ep.id);
+                        if (ep.id === 'mcp') setCodeLang('mcp');
+                        else if (codeLang === 'mcp') setCodeLang('curl');
                         setCodeExpanded(true);
                         setCopiedSnippet(false);
                       }}
@@ -1166,21 +1181,28 @@ export default function IntegrationsSecurityHubPage() {
                   <div className="p-4 bg-slate-900 text-slate-100 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {readOnlyApiEndpoints.map((ep) => (
+                        {[
+                          ...(selectedEndpoint.id === 'mcp'
+                            ? [{ id: 'mcp' as const, label: 'MCP Client Config' }]
+                            : []),
+                          { id: 'curl' as const, label: 'cURL' },
+                          { id: 'python' as const, label: 'Python' },
+                          { id: 'js' as const, label: 'JavaScript' },
+                        ].map((tab) => (
                           <button
-                            key={ep.id}
+                            key={tab.id}
                             type="button"
                             onClick={() => {
-                              setSelectedEndpointId(ep.id);
+                              setCodeLang(tab.id);
                               setCopiedSnippet(false);
                             }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
-                              selectedEndpoint.id === ep.id
+                            className={`px-3 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                              activeCodeLang === tab.id
                                 ? 'bg-sky-600 text-white'
                                 : 'bg-slate-800 text-slate-400 hover:text-white'
                             }`}
                           >
-                            {ep.label}
+                            {tab.label}
                           </button>
                         ))}
                       </div>

@@ -1,4 +1,37 @@
 import prisma from '@/lib/prisma';
+import { IncidentServiceError } from './incident-errors';
+
+export interface DateFilterQuery {
+  date?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+function parseIsoDay(raw: string, bound: 'start' | 'end'): Date {
+  const trimmed = raw.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    throw new IncidentServiceError('Invalid date format. Use YYYY-MM-DD', 400);
+  }
+  const parsed = new Date(`${trimmed}T${bound === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== trimmed) {
+    throw new IncidentServiceError('Invalid calendar date. Use YYYY-MM-DD', 400);
+  }
+  return parsed;
+}
+
+export function buildCreatedAtFilter(query?: DateFilterQuery): { gte?: Date; lte?: Date } | undefined {
+  const effectiveStart = query?.startDate?.trim() || query?.date?.trim() || '';
+  const effectiveEnd = query?.endDate?.trim() || query?.date?.trim() || '';
+  if (!effectiveStart && !effectiveEnd) return undefined;
+
+  const range: { gte?: Date; lte?: Date } = {};
+  if (effectiveStart) range.gte = parseIsoDay(effectiveStart, 'start');
+  if (effectiveEnd) range.lte = parseIsoDay(effectiveEnd, 'end');
+  if (range.gte && range.lte && range.gte > range.lte) {
+    throw new IncidentServiceError('startDate cannot be after endDate', 400);
+  }
+  return range;
+}
 
 export const RELATED_SUMMARY_SELECT = {
   id: true,
@@ -59,6 +92,7 @@ export function buildFilterWhere(query: {
   department?: string;
   resolutionType?: string;
   resolvedByExternal?: string;
+  date?: string;
   startDate?: string;
   endDate?: string;
 }) {
@@ -110,14 +144,9 @@ export function buildFilterWhere(query: {
       { reporterName: { contains: s } },
     ];
   }
-  if (query.startDate || query.endDate) {
-    where.createdAt = {};
-    if (query.startDate) {
-      where.createdAt.gte = new Date(`${query.startDate}T00:00:00.000Z`);
-    }
-    if (query.endDate) {
-      where.createdAt.lte = new Date(`${query.endDate}T23:59:59.999Z`);
-    }
+  const createdAt = buildCreatedAtFilter(query);
+  if (createdAt) {
+    where.createdAt = createdAt;
   }
   return where;
 }

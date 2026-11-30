@@ -8,6 +8,8 @@ import { McpService } from '../src/lib/services/mcp.service';
 import { IntegrationService } from '../src/lib/services/integration.service';
 import { GET as insightsGet } from '../src/app/api/mcp/v1/insights/route';
 import { GET as recurringGet } from '../src/app/api/mcp/v1/recurring/route';
+import { GET as kmGet } from '../src/app/api/mcp/v1/km/route';
+import { GET as incidentsGet } from '../src/app/api/incidents/route';
 
 describe('8. Model Context Protocol (MCP) Server Tools & Knowledge Base', () => {
   it('has registered standard read-only MCP tools and resources', () => {
@@ -136,6 +138,109 @@ describe('8. Model Context Protocol (MCP) Server Tools & Knowledge Base', () => 
       );
       assert.equal(disabledRes.status, 503);
     } finally {
+      if (prevRow) {
+        await prisma.integrationConfig.upsert({
+          where: { key: 'mcp_security' },
+          update: { value: prevRow.value, isEnabled: prevRow.isEnabled },
+          create: { key: 'mcp_security', value: prevRow.value, isEnabled: prevRow.isEnabled },
+        });
+      } else {
+        await prisma.integrationConfig.deleteMany({ where: { key: 'mcp_security' } });
+      }
+    }
+  });
+
+  it('filters incidents, insights, recurring, and km APIs by exact date and date range, rejecting invalid dates with 400', async () => {
+    const prevRow = await prisma.integrationConfig.findUnique({ where: { key: 'mcp_security' } });
+    const createdIds: string[] = [];
+    try {
+      await IntegrationService.saveMcpSecurityConfig({ mcpEnabled: true, enforceApiKey: true });
+      const { mcpSecurity } = await IntegrationService.getRawConfig();
+      const headers = { 'x-api-key': mcpSecurity.apiKey };
+
+      const incA = await prisma.incident.create({
+        data: {
+          ticketNo: 'INC-DATE-TEST-01',
+          reporterName: 'Date Tester',
+          department: 'IT',
+          contactInfo: 'date@test.local',
+          title: 'Day One Issue',
+          description: 'Created on 2024-03-10',
+          urgency: 'MEDIUM',
+          category: 'DateFilterCatA',
+          status: 'RESOLVED',
+          resolution: 'Fixed day one',
+          createdAt: new Date('2024-03-10T10:00:00.000Z'),
+          closedAt: new Date('2024-03-10T12:00:00.000Z'),
+        },
+      });
+      createdIds.push(incA.id);
+
+      const incB = await prisma.incident.create({
+        data: {
+          ticketNo: 'INC-DATE-TEST-02',
+          reporterName: 'Date Tester',
+          department: 'IT',
+          contactInfo: 'date@test.local',
+          title: 'Day Two Issue',
+          description: 'Created on 2024-03-12',
+          urgency: 'HIGH',
+          category: 'DateFilterCatB',
+          status: 'RESOLVED',
+          resolution: 'Fixed day two',
+          createdAt: new Date('2024-03-12T15:00:00.000Z'),
+          closedAt: new Date('2024-03-12T17:00:00.000Z'),
+        },
+      });
+      createdIds.push(incB.id);
+
+      // Exact date on GET /api/incidents
+      const dayRes = await incidentsGet(
+        new NextRequest('http://localhost:3000/api/incidents?date=2024-03-10', { headers })
+      );
+      assert.equal(dayRes.status, 200);
+      const dayJson = await dayRes.json();
+      assert.deepEqual(
+        dayJson.incidents.map((i: { ticketNo: string }) => i.ticketNo),
+        ['INC-DATE-TEST-01']
+      );
+
+      // Date range on GET /api/mcp/v1/insights, /recurring, /km
+      const rangeInsights = await insightsGet(
+        new NextRequest('http://localhost:3000/api/mcp/v1/insights?startDate=2024-03-10&endDate=2024-03-12', {
+          headers,
+        })
+      );
+      assert.equal(rangeInsights.status, 200);
+      const rangeInsightsJson = await rangeInsights.json();
+      assert.equal(rangeInsightsJson.overview.totalIncidents, 2);
+
+      const dayRecurring = await recurringGet(
+        new NextRequest('http://localhost:3000/api/mcp/v1/recurring?date=2024-03-12', { headers })
+      );
+      assert.equal(dayRecurring.status, 200);
+      const dayRecurringJson = await dayRecurring.json();
+      assert.deepEqual(dayRecurringJson.clusters, [{ pattern: 'DateFilterCatB', count: 1 }]);
+
+      const dayKm = await kmGet(
+        new NextRequest('http://localhost:3000/api/mcp/v1/km?date=2024-03-10', { headers })
+      );
+      assert.equal(dayKm.status, 200);
+      const dayKmJson = await dayKm.json();
+      assert.deepEqual(
+        dayKmJson.articles.map((a: { ticketNo: string }) => a.ticketNo),
+        ['INC-DATE-TEST-01']
+      );
+
+      // Invalid calendar date -> 400
+      const badDateRes = await incidentsGet(
+        new NextRequest('http://localhost:3000/api/incidents?date=2024-02-31', { headers })
+      );
+      assert.equal(badDateRes.status, 400);
+    } finally {
+      if (createdIds.length > 0) {
+        await prisma.incident.deleteMany({ where: { id: { in: createdIds } } });
+      }
       if (prevRow) {
         await prisma.integrationConfig.upsert({
           where: { key: 'mcp_security' },

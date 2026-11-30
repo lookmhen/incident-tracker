@@ -43,6 +43,9 @@ export interface IncidentFilterQuery {
   department?: string;
   resolutionType?: string;
   resolvedByExternal?: string;
+  date?: string;
+  startDate?: string;
+  endDate?: string;
   page?: number;
   limit?: number;
 }

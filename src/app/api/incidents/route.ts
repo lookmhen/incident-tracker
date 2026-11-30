@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { IncidentService } from '@/lib/services/incident.service';
+import { IncidentService, IncidentServiceError } from '@/lib/services/incident.service';
 import { EmailService } from '@/lib/services/email.service';
 import { checkApiAccess } from '@/lib/api-guard';
 import {
@@ -26,6 +26,9 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get('category') || undefined;
     const department = searchParams.get('department') || undefined;
     const resolvedByExternal = searchParams.get('resolvedByExternal') || undefined;
+    const date = searchParams.get('date') || undefined;
+    const startDate = searchParams.get('startDate') || undefined;
+    const endDate = searchParams.get('endDate') || undefined;
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = parseInt(searchParams.get('limit') || '20', 10);
 
@@ -36,6 +39,9 @@ export async function GET(req: NextRequest) {
       category,
       department,
       resolvedByExternal,
+      date,
+      startDate,
+      endDate,
       page,
       limit,
     });
@@ -44,6 +50,9 @@ export async function GET(req: NextRequest) {
       headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
     });
   } catch (error: any) {
+    if (error instanceof IncidentServiceError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Error fetching incidents:', error);
     return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
   }

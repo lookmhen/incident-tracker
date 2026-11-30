@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { IncidentService } from '@/lib/services/incident.service';
+import { IncidentService, IncidentServiceError } from '@/lib/services/incident.service';
 import { KmExportService } from '@/lib/services/km-export.service';
+import { buildCreatedAtFilter } from '@/lib/services/incident-shared';
 import { checkApiAccess } from '@/lib/api-guard';
 import prisma from '@/lib/prisma';
 
@@ -46,9 +47,17 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Bulk export of resolved knowledge articles
+    // Bulk export of resolved knowledge articles (optionally filtered by date / startDate / endDate)
+    const createdAt = buildCreatedAtFilter({
+      date: searchParams.get('date') || undefined,
+      startDate: searchParams.get('startDate') || undefined,
+      endDate: searchParams.get('endDate') || undefined,
+    });
     const resolved = await prisma.incident.findMany({
-      where: { status: { in: ['RESOLVED', 'CLOSED'] } },
+      where: {
+        status: { in: ['RESOLVED', 'CLOSED'] },
+        ...(createdAt ? { createdAt } : {}),
+      },
       orderBy: { closedAt: 'desc' },
       take: 100,
     });
@@ -61,6 +70,9 @@ export async function GET(req: NextRequest) {
       articles,
     });
   } catch (err: any) {
+    if (err instanceof IncidentServiceError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
   }
 }

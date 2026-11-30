@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { IncidentAnalyticsService } from './incident-analytics.service';
+import { buildCreatedAtFilter, DateFilterQuery } from './incident-shared';
 
 export interface McpContextSchema {
   mcp_resource_uri: string;
@@ -65,25 +66,30 @@ export class McpService {
   /**
    * Aggregates telemetry insights and KPI analytics for MCP callers
    */
-  public static async getInsights() {
-    const total = await prisma.incident.count();
-    const open = await prisma.incident.count({ where: { status: 'OPEN' } });
-    const inProgress = await prisma.incident.count({ where: { status: 'IN_PROGRESS' } });
-    const pendingConfirm = await prisma.incident.count({ where: { status: 'PENDING_CONFIRM' } });
-    const onHold = await prisma.incident.count({ where: { status: 'ON_HOLD' } });
-    const resolved = await prisma.incident.count({ where: { status: 'RESOLVED' } });
-    const closed = await prisma.incident.count({ where: { status: 'CLOSED' } });
+  public static async getInsights(dateFilter?: DateFilterQuery) {
+    const createdAt = buildCreatedAtFilter(dateFilter);
+    const baseWhere = createdAt ? { createdAt } : {};
+
+    const total = await prisma.incident.count({ where: baseWhere });
+    const open = await prisma.incident.count({ where: { ...baseWhere, status: 'OPEN' } });
+    const inProgress = await prisma.incident.count({ where: { ...baseWhere, status: 'IN_PROGRESS' } });
+    const pendingConfirm = await prisma.incident.count({ where: { ...baseWhere, status: 'PENDING_CONFIRM' } });
+    const onHold = await prisma.incident.count({ where: { ...baseWhere, status: 'ON_HOLD' } });
+    const resolved = await prisma.incident.count({ where: { ...baseWhere, status: 'RESOLVED' } });
+    const closed = await prisma.incident.count({ where: { ...baseWhere, status: 'CLOSED' } });
     const critical = await prisma.incident.count({
-      where: { urgency: 'HIGH', status: { in: ['OPEN', 'IN_PROGRESS', 'PENDING_CONFIRM'] } },
+      where: { ...baseWhere, urgency: 'HIGH', status: { in: ['OPEN', 'IN_PROGRESS', 'PENDING_CONFIRM'] } },
     });
 
     const [categoryBreakdown, resolvedForMttr, excludedMttrIds, webhookSuccess, webhookFailed] = await Promise.all([
       prisma.incident.groupBy({
         by: ['category'],
+        where: baseWhere,
         _count: { id: true },
       }),
       prisma.incident.findMany({
         where: {
+          ...baseWhere,
           status: { in: ['RESOLVED', 'CLOSED'] },
           closedAt: { not: null },
         },
@@ -91,10 +97,10 @@ export class McpService {
       }),
       IncidentAnalyticsService.getMttrExcludedIds(),
       prisma.notificationLog.count({
-        where: { channel: { in: ['TEAMS', 'CUSTOM_API'] }, status: 'SUCCESS' },
+        where: { ...baseWhere, channel: { in: ['TEAMS', 'CUSTOM_API'] }, status: 'SUCCESS' },
       }),
       prisma.notificationLog.count({
-        where: { channel: { in: ['TEAMS', 'CUSTOM_API'] }, status: 'FAILED' },
+        where: { ...baseWhere, channel: { in: ['TEAMS', 'CUSTOM_API'] }, status: 'FAILED' },
       }),
     ]);
 
@@ -142,9 +148,11 @@ export class McpService {
   /**
    * Groups recurring incident patterns by category directly from database
    */
-  public static async detectRecurringCases() {
+  public static async detectRecurringCases(dateFilter?: DateFilterQuery) {
+    const createdAt = buildCreatedAtFilter(dateFilter);
     const groups = await prisma.incident.groupBy({
       by: ['category'],
+      where: createdAt ? { createdAt } : undefined,
       _count: { id: true },
       orderBy: { _count: { id: 'desc' } },
     });

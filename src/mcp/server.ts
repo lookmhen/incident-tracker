@@ -31,14 +31,20 @@ mcpServer.tool(
     category: z.string().optional().describe('Filter by category (e.g. SAP Basis, Network, Interface, Helpdesk)'),
     urgency: z.enum(['HIGH', 'MEDIUM', 'LOW', 'ALL']).optional().describe('Filter by urgency level'),
     status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'ALL']).optional().describe('Filter by ticket status'),
+    date: z.string().optional().describe('Filter by exact date (YYYY-MM-DD)'),
+    startDate: z.string().optional().describe('Filter incidents created on or after date (YYYY-MM-DD)'),
+    endDate: z.string().optional().describe('Filter incidents created on or before date (YYYY-MM-DD)'),
     limit: z.number().min(1).max(50).default(10).describe('Maximum number of records to return (default 10)'),
   },
-  async ({ query, category, urgency, status, limit }) => {
+  async ({ query, category, urgency, status, date, startDate, endDate, limit }) => {
     const result = await IncidentService.getIncidents({
       search: query,
       category: category === 'ALL' ? undefined : category,
       urgency: urgency === 'ALL' ? undefined : urgency,
       status: status === 'ALL' ? undefined : status,
+      date,
+      startDate,
+      endDate,
       limit,
     });
 
@@ -129,11 +135,16 @@ mcpServer.tool(
 mcpServer.tool(
   'get_knowledge_insights',
   'Retrieve operational KPI telemetry, resolution rates, category volume distribution, and recurring issue clusters/bottlenecks across the incident database.',
-  {},
-  async () => {
+  {
+    date: z.string().optional().describe('Filter by exact date (YYYY-MM-DD)'),
+    startDate: z.string().optional().describe('Filter from date inclusive (YYYY-MM-DD)'),
+    endDate: z.string().optional().describe('Filter to date inclusive (YYYY-MM-DD)'),
+  },
+  async ({ date, startDate, endDate }) => {
+    const dateFilter = { date, startDate, endDate };
     const [insights, recurring] = await Promise.all([
-      McpService.getInsights(),
-      McpService.detectRecurringCases(),
+      McpService.getInsights(dateFilter),
+      McpService.detectRecurringCases(dateFilter),
     ]);
 
     return {

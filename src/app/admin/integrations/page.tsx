@@ -413,44 +413,46 @@ export default function IntegrationsSecurityHubPage() {
       id: 'km',
       method: 'GET',
       path: '/api/mcp/v1/km',
-      samplePath: '/api/mcp/v1/km?ticketNo=INC-202610-001&format=markdown',
+      samplePath: '/api/mcp/v1/km?startDate=2026-11-01&endDate=2026-11-30',
       auth: 'x-api-key',
       description:
-        'ส่งออกเอกสาร RCA เป็น Markdown หรือ JSON สำหรับ Agent RAG / Vector DB (รองรับ ?format=markdown, ?format=json, ?ticketNo=...)',
+        'ส่งออกเอกสาร RCA เป็น Markdown หรือ JSON (รองรับ ?ticketNo=..., ?format=markdown|json และกรองวันที่ ?date=YYYY-MM-DD หรือ ?startDate=&endDate=)',
     },
     {
       id: 'insights',
       method: 'GET',
       path: '/api/mcp/v1/insights',
-      samplePath: '/api/mcp/v1/insights',
+      samplePath: '/api/mcp/v1/insights?date=2026-11-30',
       auth: 'x-api-key',
       description:
-        'ดึงข้อมูลสรุป KPI, MTTR, ปริมาณเคสแยกตามหมวดหมู่ และอัตราการส่ง Webhook จากฐานข้อมูลจริง',
+        'ดึงข้อมูลสรุป KPI, MTTR, ปริมาณเคสแยกตามหมวดหมู่ และอัตราการส่ง Webhook จากฐานข้อมูลจริง (รองรับ ?date=YYYY-MM-DD หรือ ?startDate=&endDate=)',
     },
     {
       id: 'recurring',
       method: 'GET',
       path: '/api/mcp/v1/recurring',
-      samplePath: '/api/mcp/v1/recurring',
+      samplePath: '/api/mcp/v1/recurring?startDate=2026-11-01&endDate=2026-11-30',
       auth: 'x-api-key',
-      description: 'ดึงรายการกลุ่มปัญหาที่เกิดซ้ำบ่อยเรียงตามจำนวนเคสในแต่ละหมวดหมู่',
+      description:
+        'ดึงรายการกลุ่มปัญหาที่เกิดซ้ำบ่อยเรียงตามจำนวนเคสในแต่ละหมวดหมู่ (รองรับ ?date=YYYY-MM-DD หรือ ?startDate=&endDate=)',
     },
     {
       id: 'context',
       method: 'GET',
       path: '/api/mcp/v1/context',
-      samplePath: '/api/mcp/v1/context?ticketNo=INC-202610-001',
+      samplePath: '/api/mcp/v1/context?date=2026-11-30',
       auth: 'x-api-key',
-      description: 'Alias เชื่อมต่อย้อนหลัง ส่งต่อข้อมูล JSON มาตรฐานไปยัง /api/mcp/v1/km?format=json โดยอัตโนมัติ',
+      description:
+        'Alias เชื่อมต่อย้อนหลัง ส่งต่อข้อมูล JSON มาตรฐานไปยัง /api/mcp/v1/km?format=json (รองรับ ?ticketNo=..., ?date=, ?startDate=, ?endDate=)',
     },
     {
       id: 'incidents',
       method: 'GET',
       path: '/api/incidents',
-      samplePath: '/api/incidents?status=OPEN&urgency=HIGH&page=1&limit=20',
+      samplePath: '/api/incidents?date=2026-11-30&status=OPEN&page=1&limit=20',
       auth: 'x-api-key',
       description:
-        'ค้นหาและดึงรายการเคสแบบ Read-Only รองรับ filter (search, status, urgency, category, department, page, limit)',
+        'ค้นหาและดึงรายการเคสแบบ Read-Only รองรับ filter (date, startDate, endDate, search, status, urgency, category, department, page, limit)',
     },
     {
       id: 'incident-detail',

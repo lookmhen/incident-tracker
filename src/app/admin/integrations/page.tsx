@@ -78,9 +78,9 @@ export default function IntegrationsSecurityHubPage() {
     apiKey: '',
   });
 
-  // Code Snippets Sub-Tab & Collapse state
-  const [codeExpanded, setCodeExpanded] = useState(false);
-  const [codeLang, setCodeLang] = useState<'curl' | 'python' | 'js' | 'mcp' | 'patch' | 'inbound'>('curl');
+  // Code Snippets Selection & Collapse state
+  const [codeExpanded, setCodeExpanded] = useState(true);
+  const [selectedEndpointId, setSelectedEndpointId] = useState<string>('mcp');
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
@@ -398,18 +398,17 @@ export default function IntegrationsSecurityHubPage() {
     }
   };
 
-  const getSnippetCode = () => {
-    const key = mcpSec.apiKey || 'ihub_live_xxxxxxxxxxxxxxxxxxxx';
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    switch (codeLang) {
-      case 'curl':
-        return `curl -X GET "${origin}/api/mcp/v1/context" \\\n  -H "x-api-key: ${key}"`;
-      case 'python':
-        return `import requests\n\nheaders = {"x-api-key": "${key}"}\nres = requests.get("${origin}/api/mcp/v1/context", headers=headers)\nprint(res.json())`;
-      case 'js':
-        return `const res = await fetch("${origin}/api/mcp/v1/context", {\n  headers: { "x-api-key": "${key}" }\n});\nconst data = await res.json();`;
-      case 'mcp':
-        return JSON.stringify(
+  const readOnlyApiEndpoints = [
+    {
+      id: 'mcp',
+      method: 'POST',
+      path: '/api/mcp',
+      auth: 'x-api-key',
+      label: 'MCP Client Config',
+      description:
+        'Streamable HTTP MCP Protocol Endpoint (Read-Only) สำหรับต่อ Claude Desktop, Cursor หรือ Antigravity ผ่าน URL + x-api-key (4 Tools, 4 Resources)',
+      snippet: (origin: string, key: string) =>
+        JSON.stringify(
           {
             mcpServers: {
               'incident-hub': {
@@ -422,12 +421,116 @@ export default function IntegrationsSecurityHubPage() {
           },
           null,
           2
-        );
-      case 'patch':
-        return `curl -X PATCH "${origin}/api/incidents/INC-202610-001" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${key}" \\\n  -d '{"status":"RESOLVED","category":"Application","rootCause":"System > Service Crash","resolution":"Restarted service and verified connectivity."}'`;
-      case 'inbound':
-        return `# Inbound Incident API (from external monitoring / alerting systems)\ncurl -X POST "${origin}/api/incidents/inbound" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${key}" \\\n  -d '{\n    "title": "High CPU Alert",\n    "description": "Host db-primary CPU > 95% threshold for 5m",\n    "urgency": "HIGH",\n    "reporterName": "Zabbix Alerting Engine",\n    "department": "Infrastructure",\n    "category": "Database"\n  }'`;
-    }
+        ),
+    },
+    {
+      id: 'km',
+      method: 'GET',
+      path: '/api/mcp/v1/km',
+      auth: 'x-api-key',
+      label: 'KM Export',
+      description:
+        'ส่งออกเอกสาร RCA เป็น Markdown หรือ JSON สำหรับ Agent RAG / Vector DB (รองรับ ?format=markdown, ?format=json, ?ticketNo=...)',
+      snippet: (origin: string, key: string) =>
+        `# Bulk JSON corpus\ncurl -X GET "${origin}/api/mcp/v1/km" \\\n  -H "x-api-key: ${key}"\n\n# Single ticket Markdown\ncurl -X GET "${origin}/api/mcp/v1/km?ticketNo=INC-202610-001&format=markdown" \\\n  -H "x-api-key: ${key}"`,
+    },
+    {
+      id: 'insights',
+      method: 'GET',
+      path: '/api/mcp/v1/insights',
+      auth: 'x-api-key',
+      label: 'MCP Insights',
+      description:
+        'ดึงข้อมูลสรุป KPI, MTTR, ปริมาณเคสแยกตามหมวดหมู่ และอัตราการส่ง Webhook จากฐานข้อมูลจริง',
+      snippet: (origin: string, key: string) =>
+        `curl -X GET "${origin}/api/mcp/v1/insights" \\\n  -H "x-api-key: ${key}"`,
+    },
+    {
+      id: 'recurring',
+      method: 'GET',
+      path: '/api/mcp/v1/recurring',
+      auth: 'x-api-key',
+      label: 'Recurring Clusters',
+      description: 'ดึงรายการกลุ่มปัญหาที่เกิดซ้ำบ่อยเรียงตามจำนวนเคสในแต่ละหมวดหมู่',
+      snippet: (origin: string, key: string) =>
+        `curl -X GET "${origin}/api/mcp/v1/recurring" \\\n  -H "x-api-key: ${key}"`,
+    },
+    {
+      id: 'context',
+      method: 'GET',
+      path: '/api/mcp/v1/context',
+      auth: 'x-api-key',
+      label: 'Context Alias',
+      description: 'Alias เชื่อมต่อย้อนหลัง ส่งต่อข้อมูล JSON มาตรฐานไปยัง /api/mcp/v1/km?format=json โดยอัตโนมัติ',
+      snippet: (origin: string, key: string) =>
+        `curl -X GET "${origin}/api/mcp/v1/context?ticketNo=INC-202610-001" \\\n  -H "x-api-key: ${key}"`,
+    },
+    {
+      id: 'incidents',
+      method: 'GET',
+      path: '/api/incidents',
+      auth: 'x-api-key',
+      label: 'List Incidents',
+      description:
+        'ค้นหาและดึงรายการเคสแบบ Read-Only รองรับ filter (search, status, urgency, category, department, page, limit)',
+      snippet: (origin: string, key: string) =>
+        `curl -X GET "${origin}/api/incidents?status=OPEN&urgency=HIGH&page=1&limit=20" \\\n  -H "x-api-key: ${key}"`,
+    },
+    {
+      id: 'incident-detail',
+      method: 'GET',
+      path: '/api/incidents/[ticketNo]',
+      auth: 'x-api-key',
+      label: 'Incident Detail',
+      description: 'ดึงรายละเอียดเคสรายใบ พร้อมไฟล์แนบและข้อมูลการแก้ไข',
+      snippet: (origin: string, key: string) =>
+        `curl -X GET "${origin}/api/incidents/INC-202610-001" \\\n  -H "x-api-key: ${key}"`,
+    },
+    {
+      id: 'track',
+      method: 'GET',
+      path: '/api/track/[ticketNo]',
+      auth: 'Public',
+      label: 'Public Track',
+      description: 'ตรวจสอบสถานะเคสแบบสาธารณะสำหรับผู้แจ้ง (ตัดข้อมูลภายในออกแล้ว)',
+      snippet: (origin: string) => `curl -X GET "${origin}/api/track/INC-202610-001"`,
+    },
+    {
+      id: 'categories',
+      method: 'GET',
+      path: '/api/categories',
+      auth: 'Public',
+      label: 'Categories',
+      description: 'ดึงรายชื่อหมวดหมู่ Incident ทั้งหมดพร้อมสีที่ใช้ในระบบ',
+      snippet: (origin: string) => `curl -X GET "${origin}/api/categories"`,
+    },
+    {
+      id: 'root-causes',
+      method: 'GET',
+      path: '/api/root-causes',
+      auth: 'Public',
+      label: 'Root Causes',
+      description: 'ดึงโครงสร้างหมวดสาเหตุหลัก (Root Cause Taxonomy) ทั้งหมด',
+      snippet: (origin: string) => `curl -X GET "${origin}/api/root-causes"`,
+    },
+    {
+      id: 'departments',
+      method: 'GET',
+      path: '/api/departments',
+      auth: 'Public',
+      label: 'Departments',
+      description: 'ดึงรายชื่อแผนกทั้งหมดที่จัดรูปแบบมาตรฐานแล้ว (รองรับ ?q=... สำหรับค้นหา)',
+      snippet: (origin: string) => `curl -X GET "${origin}/api/departments?q=IT"`,
+    },
+  ];
+
+  const selectedEndpoint =
+    readOnlyApiEndpoints.find((ep) => ep.id === selectedEndpointId) || readOnlyApiEndpoints[0];
+
+  const getSnippetCode = () => {
+    const key = mcpSec.apiKey || 'ihub_live_xxxxxxxxxxxxxxxxxxxx';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    return selectedEndpoint.snippet(origin, key);
   };
 
   if (loading) {
@@ -938,7 +1041,7 @@ export default function IntegrationsSecurityHubPage() {
                   <div>
                     <h2 className="text-sm font-semibold text-slate-900">API Key Security &amp; Access Control</h2>
                     <p className="text-[11px] text-slate-500">
-                      ป้องกันการเรียกใช้ MCP Endpoints, API ส่ง Event และ API ปิดเคสจากภายนอกด้วย Header{' '}
+                      ป้องกันการเรียกใช้ MCP Endpoints และ Read-Only GET API จากภายนอกด้วย Header{' '}
                       <code className="font-mono text-sky-700">x-api-key</code>
                     </p>
                   </div>
@@ -1002,63 +1105,46 @@ export default function IntegrationsSecurityHubPage() {
                 </button>
               </div>
 
-              {/* Endpoints List */}
+              {/* Read-Only & MCP Endpoints List (click card to view live example) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">POST /api/mcp</div>
-                  <p className="text-[11px] text-slate-600">
-                    Streamable HTTP MCP Protocol Endpoint สำหรับต่อ Claude Desktop, Cursor หรือ Antigravity ผ่าน URL + x-api-key (รองรับ 4 Tools และ 4 Resources)
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">GET /api/mcp/v1/km</div>
-                  <p className="text-[11px] text-slate-600">
-                    ส่งออกเอกสาร RCA เป็น Markdown Knowledge Article สำหรับ Agent RAG และ Vector DB (รองรับ ?format=markdown และ ?format=json)
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">
-                    GET /api/mcp/v1/insights
-                  </div>
-                  <p className="text-[11px] text-slate-600">
-                    ดึงข้อมูลสรุป KPI, MTTR, ปริมาณเคสแยกตามหมวดหมู่ และอัตราการแก้ปัญหา (Resolution Rate) จากฐานข้อมูลจริง
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">GET /api/mcp/v1/recurring</div>
-                  <p className="text-[11px] text-slate-600">
-                    ดึงรายการกลุ่มปัญหาที่เกิดซ้ำบ่อย (Recurring Clusters) เรียงตามจำนวนเคสในแต่ละหมวดหมู่
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">GET /api/mcp/v1/context</div>
-                  <p className="text-[11px] text-slate-600">
-                    Alias เชื่อมต่อย้อนหลัง ส่งข้อมูล JSON มาตรฐานไปยัง /api/mcp/v1/km โดยอัตโนมัติ
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">POST /api/events/notify</div>
-                  <p className="text-[11px] text-slate-600">
-                    ส่ง Event แจ้งเตือนจากระบบภายนอกผ่าน HTTP POST ไปยัง Webhook ที่ตั้งไว้
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">POST /api/incidents/inbound</div>
-                  <p className="text-[11px] text-slate-600">
-                    รับแจ้ง Incident จากระบบภายนอก (Zabbix, Grafana, ERP) บันทึกลง SQLite ออกเลข Ticket และยิง Webhook/Email
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-mono font-bold text-sky-700">
-                    PATCH /api/incidents/[ticketNo]
-                  </div>
-                  <p className="text-[11px] text-slate-600">
-                    สั่งอัปเดตสถานะหรือปิดเคส (RESOLVED) พร้อมแนบหมวดหมู่, Root Cause และข้อความวิธีแก้ไขปัญหาจากระบบภายนอก
-                  </p>
-                </div>
+                {readOnlyApiEndpoints.map((ep) => {
+                  const isSelected = selectedEndpoint.id === ep.id;
+                  return (
+                    <button
+                      key={ep.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedEndpointId(ep.id);
+                        setCodeExpanded(true);
+                        setCopiedSnippet(false);
+                      }}
+                      className={`text-left p-3.5 rounded-xl border space-y-1 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-sky-50/70 border-sky-400 ring-1 ring-sky-200'
+                          : 'bg-slate-50 border-slate-200 hover:border-sky-300 hover:bg-sky-50/30'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono font-bold text-sky-700 truncate">
+                          {ep.method} {ep.path}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${
+                            ep.auth === 'Public'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {ep.auth}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600">{ep.description}</p>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Collapsible Sub-Tab Code Examples */}
+              {/* Collapsible Code Example for Selected Endpoint */}
               <div className="border border-slate-200 rounded-xl overflow-hidden">
                 <button
                   type="button"
@@ -1068,7 +1154,7 @@ export default function IntegrationsSecurityHubPage() {
                   <span className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[18px] text-sky-600">code</span>
                     <span>
-                      ตัวอย่างการเชื่อมต่อโค้ดและแนบ Header x-api-key (External MCP Client / REST API)
+                      ตัวอย่างการเรียกใช้งาน: <code className="font-mono text-sky-700">{selectedEndpoint.method} {selectedEndpoint.path}</code>
                     </span>
                   </span>
                   <span className="material-symbols-outlined text-[18px] text-slate-500">
@@ -1080,25 +1166,21 @@ export default function IntegrationsSecurityHubPage() {
                   <div className="p-4 bg-slate-900 text-slate-100 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {[
-                          { id: 'curl', label: 'cURL' },
-                          { id: 'python', label: 'Python' },
-                          { id: 'js', label: 'JavaScript' },
-                          { id: 'mcp', label: 'MCP Client Config' },
-                          { id: 'inbound', label: 'Inbound Incident API' },
-                          { id: 'patch', label: 'PATCH Close Ticket' },
-                        ].map((tab) => (
+                        {readOnlyApiEndpoints.map((ep) => (
                           <button
-                            key={tab.id}
+                            key={ep.id}
                             type="button"
-                            onClick={() => setCodeLang(tab.id as any)}
-                            className={`px-3 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
-                              codeLang === tab.id
+                            onClick={() => {
+                              setSelectedEndpointId(ep.id);
+                              setCopiedSnippet(false);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                              selectedEndpoint.id === ep.id
                                 ? 'bg-sky-600 text-white'
                                 : 'bg-slate-800 text-slate-400 hover:text-white'
                             }`}
                           >
-                            {tab.label}
+                            {ep.label}
                           </button>
                         ))}
                       </div>
@@ -1112,7 +1194,7 @@ export default function IntegrationsSecurityHubPage() {
                             setTimeout(() => setCopiedSnippet(false), 2000);
                           }
                         }}
-                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-sky-400 flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-sky-400 flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <span className="material-symbols-outlined text-[14px]">
                           {copiedSnippet ? 'check' : 'content_copy'}
@@ -1121,7 +1203,7 @@ export default function IntegrationsSecurityHubPage() {
                       </button>
                     </div>
 
-                    <pre className="font-mono text-xs leading-relaxed text-slate-200 overflow-x-auto h-36 p-2">
+                    <pre className="font-mono text-xs leading-relaxed text-slate-200 overflow-x-auto min-h-[7rem] max-h-60 p-2">
                       {getSnippetCode()}
                     </pre>
                   </div>

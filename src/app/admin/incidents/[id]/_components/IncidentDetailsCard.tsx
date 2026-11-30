@@ -107,9 +107,6 @@ export default function IncidentDetailsCard({
               <span>{isEditingDetails ? 'Cancel' : 'Edit Details / แก้ไขข้อความ'}</span>
             </button>
           )}
-          <span className="px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-mono font-medium text-slate-600">
-            RAW-{incident.ticketNo}
-          </span>
         </div>
       </div>
 

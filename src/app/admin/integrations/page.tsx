@@ -686,7 +686,7 @@ export default function IntegrationsSecurityHubPage() {
                   value={webhook.webhookUrl}
                   onChange={(e) => setWebhook({ ...webhook, webhookUrl: e.target.value })}
                   placeholder="https://... (เว้นว่างไว้ได้หากใช้ค่า env หรือปิดใช้งาน)"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-900 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
+                  className="w-full max-w-xl px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-900 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
                 />
               </div>
 

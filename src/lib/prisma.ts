@@ -50,6 +50,13 @@ function ensureSchemaColumns(): Promise<void> {
           );
         }
 
+        const catCols = await basePrisma.$queryRawUnsafe<Array<{ name: string }>>(
+          'PRAGMA table_info("Category")'
+        );
+        if (catCols.length > 0 && !catCols.some((c) => c.name === 'icon')) {
+          await basePrisma.$executeRawUnsafe('ALTER TABLE "Category" ADD COLUMN "icon" TEXT');
+        }
+
         await basePrisma.$executeRawUnsafe(`
           CREATE TABLE IF NOT EXISTS "AdminUser" (
             "id" TEXT NOT NULL PRIMARY KEY,

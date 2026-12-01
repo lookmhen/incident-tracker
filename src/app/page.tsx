@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import DepartmentInput from '@/components/DepartmentInput';
+import RecentTicketsPanel from '@/components/RecentTicketsPanel';
+import { addRecentTicketNo } from '@/lib/recent-tickets';
 import {
   ALLOWED_ATTACHMENT_LABEL,
   ATTACHMENT_ACCEPT,
@@ -45,6 +47,7 @@ export default function SimplePublicReportPortal() {
   } | null>(null);
 
   const [copied, setCopied] = useState(false);
+  const [recentRefresh, setRecentRefresh] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load identity from LocalStorage on mount
@@ -179,6 +182,10 @@ export default function SimplePublicReportPortal() {
       }
 
       const created = await res.json();
+      if (created?.ticketNo) {
+        addRecentTicketNo(created.ticketNo);
+        setRecentRefresh((n) => n + 1);
+      }
       setSubmittedTicket({
         ticketNo: created.ticketNo,
         urgency: created.urgency,
@@ -228,8 +235,11 @@ export default function SimplePublicReportPortal() {
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-4rem)] bg-[#f5f7fa] py-8 px-4 sm:px-6">
-      <div className="max-w-2xl mx-auto">
+    <div className="w-full min-h-[calc(100vh-4rem)] bg-[#f5f7fa] py-4 sm:py-5 px-4 sm:px-6">
+      <div className="max-w-6xl mx-auto lg:flex lg:items-start lg:gap-5">
+        <RecentTicketsPanel variant="sidebar" refreshSignal={recentRefresh} />
+
+        <div className="flex-1 min-w-0 max-w-2xl mx-auto">
         {/* Success State View */}
         {submittedTicket ? (
           <div className="bg-white rounded-2xl p-8 sm:p-10 shadow-sm border border-slate-200 text-center space-y-6">
@@ -302,36 +312,33 @@ export default function SimplePublicReportPortal() {
           /* Normal Form State */
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             {/* Header */}
-            <div className="p-6 sm:p-7 border-b border-slate-200 bg-white">
-              <div className="flex items-center justify-between gap-4">
+            <div className="px-5 py-3.5 border-b border-slate-200 bg-white">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-headline font-semibold text-slate-900 tracking-tight">
+                  <h1 className="text-lg sm:text-xl font-headline font-semibold text-slate-900 tracking-tight">
                     แจ้งปัญหาด้าน IT (Report an Incident)
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    กรอกข้อมูลด้านล่าง หรือกด <kbd className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-700 font-mono text-[11px]">Ctrl+V</kbd> เพื่อวางรูปจาก Clipboard ได้ทันที
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    กรอกข้อมูลด้านล่าง หรือกด <kbd className="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-700 font-mono text-[10px]">Ctrl+V</kbd> เพื่อวางรูปจาก Clipboard ได้ทันที
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-[20px]">support_agent</span>
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[19px]">support_agent</span>
                 </div>
               </div>
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-5">
-              {/* Row 1: Reporter Name & Department (Directly editable on page) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form onSubmit={handleSubmit} className="px-5 py-4 space-y-3.5">
+              {/* Row 1: Reporter Name, Department & Contact Info (3 columns to keep form above the fold) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* Full Name */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-label font-medium text-slate-700 flex items-center justify-between" htmlFor="reporterName">
-                    <span>
-                      ชื่อ ผู้แจ้ง <span className="text-red-500">*</span>
-                    </span>
-                    <span className="text-[11px] text-slate-400">จำไว้ในเครื่องอัตโนมัติ</span>
+                <div className="space-y-1">
+                  <label className="text-xs font-label font-medium text-slate-700 block" htmlFor="reporterName">
+                    ชื่อผู้แจ้ง <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
-                    <span className="material-symbols-outlined absolute left-3.5 top-2.5 text-[18px] text-slate-400">person</span>
+                    <span className="material-symbols-outlined absolute left-3 top-2 text-[17px] text-slate-400">person</span>
                     <input
                       id="reporterName"
                       type="text"
@@ -341,19 +348,19 @@ export default function SimplePublicReportPortal() {
                         setReporterName(e.target.value);
                         saveIdentity(e.target.value, department, contactInfo);
                       }}
-                      placeholder="พิมพ์ชื่อของคุณ"
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
+                      placeholder="ชื่อของคุณ"
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
                     />
                   </div>
                 </div>
 
                 {/* Department */}
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label className="text-xs font-label font-medium text-slate-700 block" htmlFor="department">
-                    แผนก (Department) <span className="text-red-500">*</span>
+                    แผนก <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
-                    <span className="material-symbols-outlined absolute left-3.5 top-2.5 text-[18px] text-slate-400 z-10 pointer-events-none">
+                    <span className="material-symbols-outlined absolute left-3 top-2 text-[17px] text-slate-400 z-10 pointer-events-none">
                       corporate_fare
                     </span>
                     <DepartmentInput
@@ -364,40 +371,37 @@ export default function SimplePublicReportPortal() {
                         setDepartment(next);
                         saveIdentity(reporterName, next, contactInfo);
                       }}
-                      placeholder="เช่น Packing, บัญชี, คลังสินค้า, IT"
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
+                      placeholder="เช่น Packing, บัญชี, IT"
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
+                    />
+                  </div>
+                </div>
+
+                {/* Contact Info */}
+                <div className="space-y-1">
+                  <label className="text-xs font-label font-medium text-slate-700 block" htmlFor="contactInfo">
+                    ติดต่อ / เบอร์ต่อ <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <span className="material-symbols-outlined absolute left-3 top-2 text-[17px] text-slate-400">alternate_email</span>
+                    <input
+                      id="contactInfo"
+                      type="text"
+                      required
+                      value={contactInfo}
+                      onChange={(e) => {
+                        setContactInfo(e.target.value);
+                        saveIdentity(reporterName, department, e.target.value);
+                      }}
+                      placeholder="Ext. 4412, มือถือ, อีเมล"
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Row 2: Contact Info (Directly editable on page) */}
+              {/* Urgency Selector (Compact 3 Buttons + Hover Tooltips + Expandable Guide) */}
               <div className="space-y-1.5">
-                <label className="text-xs font-label font-medium text-slate-700 flex items-center justify-between" htmlFor="contactInfo">
-                  <span>
-                    ช่องทางติดต่อ / เบอร์ต่อ (Contact Info) <span className="text-red-500">*</span>
-                  </span>
-                  <span className="text-[11px] text-slate-400">เบอร์ต่อภายใน, มือถือ หรืออีเมล</span>
-                </label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3.5 top-2.5 text-[18px] text-slate-400">alternate_email</span>
-                  <input
-                    id="contactInfo"
-                    type="text"
-                    required
-                    value={contactInfo}
-                    onChange={(e) => {
-                      setContactInfo(e.target.value);
-                      saveIdentity(reporterName, department, e.target.value);
-                    }}
-                    placeholder="เช่น Ext. 4412, 08x-xxx-xxxx, somchai.p@company.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
-                  />
-                </div>
-              </div>
-
-              {/* Urgency Selector (Clean 3 Buttons + Hover Tooltips + Expandable Guide) */}
-              <div className="space-y-2 pt-1">
                 <div className="text-xs font-label font-medium text-slate-700 flex items-center justify-between gap-2">
                   <span>ระดับความเร่งด่วน (Urgency)</span>
                   <button
@@ -463,13 +467,15 @@ export default function SimplePublicReportPortal() {
                       <button
                         type="button"
                         onClick={() => setUrgency(opt.value)}
-                        className={`w-full py-2.5 px-3 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                        className={`w-full py-1.5 px-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-0.5 transition-colors cursor-pointer ${
                           urgency === opt.value ? opt.activeClass : opt.idleClass
                         }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${opt.dot}`}></span>
-                        <span className="font-semibold">{opt.label}</span>
-                        <span className="text-[11px] text-slate-500 text-center leading-tight">{opt.short}</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold">
+                          <span className={`w-2 h-2 rounded-full ${opt.dot}`}></span>
+                          <span>{opt.label}</span>
+                        </span>
+                        <span className="text-[10px] text-slate-500 text-center leading-tight">{opt.short}</span>
                       </button>
 
                       {/* Desktop Hover Tooltip */}
@@ -536,7 +542,7 @@ export default function SimplePublicReportPortal() {
               </div>
 
               {/* Title Input */}
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label className="text-xs font-label font-medium text-slate-700" htmlFor="title">
                   หัวข้อปัญหาแบบย่อ (Title) <span className="text-red-500">*</span>
                 </label>
@@ -547,28 +553,28 @@ export default function SimplePublicReportPortal() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="เช่น SAP GUI ค้าง, จอฟ้า, ปริ้นท์ไม่ออก, อินเทอร์เน็ตหลุด"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-colors"
                 />
               </div>
 
               {/* Description Input */}
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label className="text-xs font-label font-medium text-slate-700" htmlFor="description">
                   รายละเอียดปัญหา (Description) <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   id="description"
-                  rows={4}
+                  rows={3}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="อธิบายอาการที่พบ รหัส Error Code ที่ขึ้น หรือขั้นตอนที่ทำแล้วเกิดปัญหา"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs leading-relaxed focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 resize-y transition-colors"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-slate-900 text-xs leading-relaxed focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 resize-y transition-colors"
                 />
               </div>
 
-              {/* File Attachment Dropzone */}
-              <div className="space-y-2">
+              {/* File Attachment Dropzone (Compact horizontal bar) */}
+              <div className="space-y-1.5">
                 <label className="text-xs font-label font-medium text-slate-700 flex items-center justify-between gap-2">
                   <span>แนบไฟล์ / รูปภาพ (Attachment)</span>
                   <span className="text-[11px] text-sky-700 font-mono">
@@ -589,18 +595,18 @@ export default function SimplePublicReportPortal() {
 
                 {attachment ? (
                   /* Attached Preview Card */
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-sky-50/70 border border-sky-200 shadow-2xs">
+                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-sky-50/70 border border-sky-200 shadow-2xs">
                     <div className="flex items-center gap-3 min-w-0">
                       {attachment.previewUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={attachment.previewUrl}
                           alt="Preview"
-                          className="w-12 h-12 object-cover rounded-lg border border-sky-200 shrink-0"
+                          className="w-10 h-10 object-cover rounded-lg border border-sky-200 shrink-0"
                         />
                       ) : (
-                        <div className="w-12 h-12 rounded-lg bg-white border border-sky-200 flex items-center justify-center text-sky-600 shrink-0">
-                          <span className="material-symbols-outlined text-[24px]">{attachment.icon}</span>
+                        <div className="w-10 h-10 rounded-lg bg-white border border-sky-200 flex items-center justify-center text-sky-600 shrink-0">
+                          <span className="material-symbols-outlined text-[20px]">{attachment.icon}</span>
                         </div>
                       )}
                       <div className="flex flex-col min-w-0">
@@ -623,34 +629,32 @@ export default function SimplePublicReportPortal() {
                     </button>
                   </div>
                 ) : (
-                  /* Simple Dropzone Area */
+                  /* Compact Horizontal Dropzone */
                   <div
                     onClick={() => fileInputRef.current?.click()}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={handleDrop}
-                    className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed border-slate-300 hover:border-sky-400 hover:bg-slate-50 transition-colors cursor-pointer text-center"
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-sky-400 hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-slate-500 text-[20px] mb-1">
-                      attach_file
+                    <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                      <span className="material-symbols-outlined text-slate-500 text-[18px]">attach_file</span>
+                      <span>คลิกเลือกไฟล์ หรือลากวางที่นี่</span>
                     </span>
-                    <p className="text-xs font-medium text-slate-700">
-                      คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่ (รูปภาพ, PDF, Excel, Word, CSV, ZIP)
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      หรือกด <kbd className="px-1 py-0.5 rounded bg-slate-100 border text-slate-700 text-[10px] font-mono">Ctrl+V</kbd> เพื่อวางรูปภาพจาก Clipboard ได้ทันที
-                    </p>
+                    <span className="text-[11px] text-slate-400">
+                      หรือ <kbd className="px-1 py-0.5 rounded bg-slate-100 border text-slate-700 text-[10px] font-mono">Ctrl+V</kbd> วางรูป
+                    </span>
                   </div>
                 )}
               </div>
 
               {/* Submit Button */}
-              <div className="pt-2">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-headline font-semibold text-sm transition-colors cursor-pointer disabled:opacity-70"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-6 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-headline font-semibold text-sm transition-colors cursor-pointer disabled:opacity-70"
                 >
-                  <span className={`material-symbols-outlined text-[20px] ${isSubmitting ? 'animate-spin' : ''}`}>
+                  <span className={`material-symbols-outlined text-[19px] ${isSubmitting ? 'animate-spin' : ''}`}>
                     {isSubmitting ? 'sync' : 'send'}
                   </span>
                   <span>{isSubmitting ? 'กำลังส่งข้อมูล...' : 'ส่งแจ้งปัญหา (Submit Incident)'}</span>
@@ -659,6 +663,7 @@ export default function SimplePublicReportPortal() {
             </form>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

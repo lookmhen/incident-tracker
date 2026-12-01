@@ -3,21 +3,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { getPublicTrackStage } from '@/lib/track-status';
-
-interface TrackedIncident {
-  ticketNo: string;
-  title: string;
-  description: string;
-  category: string;
-  urgency: 'LOW' | 'MEDIUM' | 'HIGH';
-  status: string;
-  createdAt: string;
-  closedAt: string | null;
-  resolution: string | null;
-  resolutionType: string | null;
-  workaroundNote: string | null;
-}
+import { getPublicTrackStage, PublicTrackedIncident } from '@/lib/track-status';
+import RecentTicketsPanel from '@/components/RecentTicketsPanel';
 
 function TrackContent() {
   const searchParams = useSearchParams();
@@ -26,7 +13,8 @@ function TrackContent() {
   const [ticketInput, setTicketInput] = useState(queryTicket);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ticket, setTicket] = useState<TrackedIncident | null>(null);
+  const [ticket, setTicket] = useState<PublicTrackedIncident | null>(null);
+  const [matches, setMatches] = useState<PublicTrackedIncident[]>([]);
 
   const fetchTicket = async (tNo: string) => {
     const clean = tNo.trim();
@@ -34,6 +22,7 @@ function TrackContent() {
     setLoading(true);
     setError(null);
     setTicket(null);
+    setMatches([]);
 
     try {
       const res = await fetch(`/api/track/${encodeURIComponent(clean)}`, { cache: 'no-store' });
@@ -43,7 +32,11 @@ function TrackContent() {
         setError('เกิดข้อผิดพลาดในการค้นหาข้อมูล');
       } else {
         const data = await res.json();
-        setTicket(data);
+        if (data?.multiple && Array.isArray(data.matches)) {
+          setMatches(data.matches);
+        } else {
+          setTicket(data);
+        }
       }
     } catch {
       setError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
@@ -118,6 +111,67 @@ function TrackContent() {
             <p className="text-xs text-rose-600">โปรดตรวจสอบหมายเลข Ticket ที่ได้รับตอนแจ้งปัญหาอีกครั้ง</p>
           </div>
         )}
+
+        {/* Ambiguous Suffix Match Picker */}
+        {matches.length > 0 && (
+          <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-amber-200 space-y-3">
+            <div className="flex items-center gap-2 text-amber-800">
+              <span className="material-symbols-outlined text-[20px]">format_list_bulleted</span>
+              <h2 className="text-xs sm:text-sm font-semibold">
+                พบ {matches.length} เคสที่ตรงกับ &ldquo;{ticketInput.trim()}&rdquo; (เรียงจากใหม่สุด) — กรุณาเลือกเคสที่ต้องการ
+              </h2>
+            </div>
+            <div className="space-y-2">
+              {matches.map((m) => {
+                const st = getPublicTrackStage(m.status);
+                return (
+                  <button
+                    key={m.ticketNo}
+                    type="button"
+                    onClick={() => {
+                      setTicketInput(m.ticketNo);
+                      setMatches([]);
+                      setTicket(m);
+                    }}
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-semibold text-sky-700">{m.ticketNo}</span>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(m.createdAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}
+                        </span>
+                      </div>
+                      <p className="text-xs font-medium text-slate-800 truncate">{m.title}</p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 self-start sm:self-center ${
+                        st.isCompletedForUser
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : st.isInProgress
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-sky-50 text-sky-700 border-sky-200'
+                      }`}
+                    >
+                      {st.isCompletedForUser ? 'แก้ไขแล้ว' : st.step2Note || (st.isInProgress ? 'กำลังดำเนินการ' : 'รับแจ้งแล้ว')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Recent Tickets Submitted From This Browser */}
+        <RecentTicketsPanel
+          variant="list"
+          onSelectTicket={(selected) => {
+            setError(null);
+            setMatches([]);
+            setTicketInput(selected.ticketNo);
+            setTicket(selected);
+          }}
+        />
 
         {/* Ticket Details Card */}
         {ticket && (

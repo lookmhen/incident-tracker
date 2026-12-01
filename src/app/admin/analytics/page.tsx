@@ -9,8 +9,6 @@ import type { RootCauseNode } from '@/components/ManageRootCausesModal';
 import {
   ChartConfig,
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from '@/components/ui/chart';
@@ -114,6 +112,7 @@ export default function AnalyticsDashboardPage() {
   const [endDate, setEndDate] = useState('');
   const [groupBy, setGroupBy] = useState<'auto' | 'day' | 'month' | 'year'>('auto');
   const [showAllDepts, setShowAllDepts] = useState(false);
+  const [showAllRootCauses, setShowAllRootCauses] = useState(false);
   const [urgencyFilter, setUrgencyFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [rootCauseParentFilter, setRootCauseParentFilter] = useState('ALL');
@@ -636,7 +635,6 @@ export default function AnalyticsDashboardPage() {
                         />
                       }
                     />
-                    <ChartLegend content={<ChartLegendContent />} />
                     <Bar dataKey="total" fill="var(--color-total)" radius={[4, 4, 0, 0]} maxBarSize={24} />
                     <Bar dataKey="resolved" fill="var(--color-resolved)" radius={[4, 4, 0, 0]} maxBarSize={24} />
                   </BarChart>
@@ -1008,7 +1006,7 @@ export default function AnalyticsDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
               {data?.byRootCauseGrouped && data.byRootCauseGrouped.length > 0 ? (
-                data.byRootCauseGrouped.map((group, idx) => {
+                (showAllRootCauses ? data.byRootCauseGrouped : data.byRootCauseGrouped.slice(0, 6)).map((group, idx) => {
                   const barColor =
                     group.parent === 'Unspecified' ? '#94a3b8' : COLORS[(idx + 3) % COLORS.length];
                   return (
@@ -1084,6 +1082,25 @@ export default function AnalyticsDashboardPage() {
                 ))
               )}
             </div>
+
+            {data?.byRootCauseGrouped && data.byRootCauseGrouped.length > 6 && (
+              <div className="pt-2 border-t border-slate-100 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllRootCauses((prev) => !prev)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    {showAllRootCauses ? 'expand_less' : 'expand_more'}
+                  </span>
+                  <span>
+                    {showAllRootCauses
+                      ? 'ย่อเหลือ 6 อันดับแรก'
+                      : `แสดงทั้งหมด (${data.byRootCauseGrouped.length} รายการ)`}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
       </div>
     </div>

@@ -28,6 +28,7 @@ export function ChartContainer({
   className,
   children,
   config,
+  style,
   ...props
 }: React.ComponentProps<'div'> & {
   config: ChartConfig;
@@ -50,7 +51,7 @@ export function ChartContainer({
     <ChartContext.Provider value={{ config }}>
       <div
         data-chart={chartId}
-        style={cssVars}
+        style={{ ...cssVars, ...style }}
         className={cn(
           'flex w-full justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-slate-500 [&_.recharts-cartesian-grid_line]:stroke-slate-200/80 [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-slate-100/70 [&_.recharts-surface]:outline-none',
           className

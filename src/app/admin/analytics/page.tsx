@@ -1,7 +1,22 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
+import type { DateRange } from 'react-day-picker';
+import { CalendarIcon } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import type { RootCauseNode } from '@/components/ManageRootCausesModal';
+import {
+  ChartConfig,
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+} from '@/components/ui/chart';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 
 interface RootCauseGroupedItem {
   parent: string;
@@ -43,6 +58,44 @@ interface AnalyticsData {
 
 const COLORS = ['#0284c7', '#0ea5e9', '#38bdf8', '#6366f1', '#8b5cf6', '#ec4899', '#14b8a6'];
 
+const STATUS_COLORS: Record<string, string> = {
+  OPEN: '#0284c7',
+  IN_PROGRESS: '#d97706',
+  PENDING_CONFIRM: '#7c3aed',
+  ON_HOLD: '#8b5cf6',
+  RESOLVED: '#10b981',
+  CLOSED: '#059669',
+};
+
+const TREND_CHART_CONFIG: ChartConfig = {
+  total: { label: 'เข้าใหม่ (Created)', color: '#0284c7' },
+  resolved: { label: 'ปิดแล้ว (Resolved)', color: '#10b981' },
+};
+
+const DEPT_CHART_CONFIG: ChartConfig = {
+  count: { label: 'จำนวนเคส', color: '#6366f1' },
+};
+
+const STATUS_CHART_CONFIG: ChartConfig = {
+  count: { label: 'จำนวนเคส', color: '#0284c7' },
+};
+
+const MTTR_CHART_CONFIG: ChartConfig = {
+  avgMins: { label: 'MTTR เฉลี่ย', color: '#0ea5e9' },
+};
+
+const BACKLOG_CHART_CONFIG: ChartConfig = {
+  count: { label: 'เคสค้าง', color: '#0284c7' },
+};
+
+const parseYmd = (s: string): Date | undefined => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return undefined;
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+const toYmd = (d?: Date): string => (d ? format(d, 'yyyy-MM-dd') : '');
+
 const formatMins = (mins: number) => {
   if (mins <= 0) return '0 นาที';
   if (mins < 60) return `${mins} นาที`;
@@ -67,6 +120,7 @@ export default function AnalyticsDashboardPage() {
   const [rootCauseSubFilter, setRootCauseSubFilter] = useState('ALL');
   const [deptFilter, setDeptFilter] = useState('ALL');
   const [externalFilter, setExternalFilter] = useState('ALL');
+  const [datePopoverOpen, setDatePopoverOpen] = useState(false);
   // null = custom range from the date inputs
   const [preset, setPreset] = useState<'7' | '30' | 'year' | 'all' | null>('all');
   const currentYear = new Date().getFullYear();
@@ -196,15 +250,27 @@ export default function AnalyticsDashboardPage() {
   const selectedRootCauseNode = rootCauseTreeOptions.find((n) => n.name === rootCauseParentFilter);
   const rootCauseSubOptions = selectedRootCauseNode?.children || [];
 
-  const maxTrend = Math.max(...(data?.trend.map((t) => Math.max(t.total, t.resolved)) || [1]), 1);
-  const maxDept = Math.max(...(data?.byDepartment.map((d) => d.count) || [1]), 1);
-  const maxMttrCat = Math.max(...(data?.mttrByCategory.map((m) => m.avgMins) || [1]), 1);
+  const selectedDateRange: DateRange | undefined =
+    startDate || endDate
+      ? { from: parseYmd(startDate), to: parseYmd(endDate) }
+      : undefined;
+
   const totalBacklogAging = data?.backlogAging.reduce((acc, b) => acc + b.count, 0) || 0;
+  const visibleDepts = showAllDepts ? data?.byDepartment || [] : (data?.byDepartment || []).slice(0, 5);
+  const categoryChartData = (data?.byCategory || []).map((cat, idx) => ({
+    ...cat,
+    fill: cat.color || COLORS[idx % COLORS.length],
+  }));
+  const categoryChartConfig: ChartConfig = categoryChartData.reduce((acc, cat) => {
+    acc[cat.name] = { label: cat.name, color: cat.fill };
+    return acc;
+  }, {} as ChartConfig);
+  const totalCategoryCount = categoryChartData.reduce((sum, c) => sum + c.count, 0);
 
   return (
     <div className="w-full bg-[#f5f7fa] min-h-[calc(100vh-4rem)] py-8 px-4 sm:px-8">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Top Bar & Date Filters */}
+        {/* Top Bar & shadcn Filter Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
           <div>
             <h1 className="text-2xl font-headline font-semibold text-slate-900 tracking-tight">
@@ -213,144 +279,195 @@ export default function AnalyticsDashboardPage() {
             <p className="text-xs text-slate-500 mt-0.5">รายงานภาพรวมและประสิทธิภาพการแก้ไขปัญหา IT</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-              <span className="text-slate-500 font-medium">ตั้งแต่:</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="bg-transparent border-0 p-0 text-xs font-mono focus:ring-0"
-              />
-              <span className="text-slate-400">-</span>
-              <span className="text-slate-500 font-medium">ถึง:</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="bg-transparent border-0 p-0 text-xs font-mono focus:ring-0"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setPreset(null);
-                  setGroupBy('auto');
-                  fetchAnalytics({ startDate, endDate, groupBy: 'auto' });
-                }}
-                className="ml-1 px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold hover:bg-sky-700 cursor-pointer"
-              >
-                Filter
-              </button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* shadcn Date Range Picker */}
+            <Popover open={datePopoverOpen} onOpenChange={setDatePopoverOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex h-8 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100/80 px-3 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                >
+                  <CalendarIcon className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+                  <span className="font-mono">
+                    {selectedDateRange?.from
+                      ? selectedDateRange.to
+                        ? `${format(selectedDateRange.from, 'dd/MM/yyyy')} – ${format(selectedDateRange.to, 'dd/MM/yyyy')}`
+                        : format(selectedDateRange.from, 'dd/MM/yyyy')
+                      : 'เลือกช่วงวันที่ (ทั้งหมด)'}
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-3" align="start">
+                <Calendar
+                  mode="range"
+                  numberOfMonths={2}
+                  selected={selectedDateRange}
+                  onSelect={(range) => {
+                    setStartDate(toYmd(range?.from));
+                    setEndDate(toYmd(range?.to));
+                  }}
+                />
+                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreset('all');
+                      setStartDate('');
+                      setEndDate('');
+                      setGroupBy('auto');
+                      setDatePopoverOpen(false);
+                      fetchAnalytics({ startDate: '', endDate: '', groupBy: 'auto' });
+                    }}
+                    className="px-2.5 py-1 rounded-lg text-xs text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  >
+                    ล้างช่วงวัน
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const effectiveEnd = endDate || startDate;
+                      if (effectiveEnd !== endDate) setEndDate(effectiveEnd);
+                      setPreset(null);
+                      setGroupBy('auto');
+                      setDatePopoverOpen(false);
+                      fetchAnalytics({ startDate, endDate: effectiveEnd, groupBy: 'auto' });
+                    }}
+                    className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    ใช้งานช่วงวันที่นี้
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
 
-            <select
+            {/* Urgency Select */}
+            <Select
               value={urgencyFilter}
-              onChange={(e) => {
-                const v = e.target.value;
+              onValueChange={(v) => {
                 setUrgencyFilter(v);
                 fetchAnalytics({ urgency: v });
               }}
-              aria-label="Filter by urgency"
-              className="bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 text-xs text-slate-700 font-medium cursor-pointer focus:outline-none focus:border-sky-500"
             >
-              <option value="ALL">Urgency: All</option>
-              <option value="HIGH">P1 - High</option>
-              <option value="MEDIUM">P2 - Medium</option>
-              <option value="LOW">P3 - Low</option>
-            </select>
+              <SelectTrigger aria-label="Filter by urgency" className="w-[132px]">
+                <SelectValue placeholder="Urgency: All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Urgency: All</SelectItem>
+                <SelectItem value="HIGH">P1 - High</SelectItem>
+                <SelectItem value="MEDIUM">P2 - Medium</SelectItem>
+                <SelectItem value="LOW">P3 - Low</SelectItem>
+              </SelectContent>
+            </Select>
 
-            <select
+            {/* Category Select */}
+            <Select
               value={categoryFilter}
-              onChange={(e) => {
-                const v = e.target.value;
+              onValueChange={(v) => {
                 setCategoryFilter(v);
                 fetchAnalytics({ category: v });
               }}
-              aria-label="Filter by category"
-              className="bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 text-xs text-slate-700 font-medium cursor-pointer focus:outline-none focus:border-sky-500"
             >
-              <option value="ALL">Category: All</option>
-              {(data?.filterOptions?.categories || []).map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="Filter by category" className="w-[148px]">
+                <SelectValue placeholder="Category: All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Category: All</SelectItem>
+                {(data?.filterOptions?.categories || []).map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <select
+            {/* Root Cause Select */}
+            <Select
               value={rootCauseParentFilter}
-              onChange={(e) => {
-                const v = e.target.value;
+              onValueChange={(v) => {
                 setRootCauseParentFilter(v);
                 setRootCauseSubFilter('ALL');
                 fetchAnalytics({ rootCause: getEffectiveRootCause(v, 'ALL') });
               }}
-              aria-label="Filter by root cause"
-              className="bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 text-xs text-slate-700 font-medium cursor-pointer focus:outline-none focus:border-sky-500"
             >
-              <option value="ALL">Root Cause: All</option>
-              {rootCauseTreeOptions.map((node) => (
-                <option key={node.name} value={node.name}>
-                  {node.name}
-                </option>
-              ))}
-              <option value="Unspecified">Unspecified</option>
-            </select>
+              <SelectTrigger aria-label="Filter by root cause" className="w-[152px]">
+                <SelectValue placeholder="Root Cause: All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Root Cause: All</SelectItem>
+                {rootCauseTreeOptions.map((node) => (
+                  <SelectItem key={node.name} value={node.name}>
+                    {node.name}
+                  </SelectItem>
+                ))}
+                <SelectItem value="Unspecified">Unspecified</SelectItem>
+              </SelectContent>
+            </Select>
 
             {rootCauseParentFilter !== 'ALL' &&
               rootCauseParentFilter !== 'Unspecified' &&
               rootCauseSubOptions.length > 0 && (
-                <select
+                <Select
                   value={rootCauseSubFilter}
-                  onChange={(e) => {
-                    const v = e.target.value;
+                  onValueChange={(v) => {
                     setRootCauseSubFilter(v);
                     fetchAnalytics({ rootCause: getEffectiveRootCause(rootCauseParentFilter, v) });
                   }}
-                  aria-label="Filter by root cause sub-branch"
-                  className="bg-indigo-50/70 border border-indigo-200 rounded-xl pl-3 pr-8 py-1.5 text-xs text-indigo-800 font-medium cursor-pointer focus:outline-none focus:border-indigo-500"
                 >
-                  <option value="ALL">Sub: All</option>
-                  {rootCauseSubOptions.map((child) => (
-                    <option key={child} value={child}>
-                      {child}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    aria-label="Filter by root cause sub-branch"
+                    className="w-[145px] bg-indigo-50/70 border-indigo-200 text-indigo-800"
+                  >
+                    <SelectValue placeholder="Sub: All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Sub: All</SelectItem>
+                    {rootCauseSubOptions.map((child) => (
+                      <SelectItem key={child} value={child}>
+                        {child}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
 
-            <select
+            {/* Department Select */}
+            <Select
               value={deptFilter}
-              onChange={(e) => {
-                const v = e.target.value;
+              onValueChange={(v) => {
                 setDeptFilter(v);
                 fetchAnalytics({ department: v });
               }}
-              aria-label="Filter by department"
-              className="bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 text-xs text-slate-700 font-medium cursor-pointer focus:outline-none focus:border-sky-500"
             >
-              <option value="ALL">Dept: All</option>
-              {(data?.filterOptions?.departments || []).map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="Filter by department" className="w-[140px]">
+                <SelectValue placeholder="Dept: All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Dept: All</SelectItem>
+                {(data?.filterOptions?.departments || []).map((d) => (
+                  <SelectItem key={d} value={d}>
+                    {d}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <select
+            {/* Solver Select */}
+            <Select
               value={externalFilter}
-              onChange={(e) => {
-                const v = e.target.value;
+              onValueChange={(v) => {
                 setExternalFilter(v);
                 fetchAnalytics({ resolvedByExternal: v });
               }}
-              aria-label="Filter by solver"
-              className="bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 text-xs text-slate-700 font-medium cursor-pointer focus:outline-none focus:border-sky-500"
             >
-              <option value="ALL">Solver: All</option>
-              <option value="false">IT Team</option>
-              <option value="true">External User</option>
-            </select>
+              <SelectTrigger aria-label="Filter by solver" className="w-[132px]">
+                <SelectValue placeholder="Solver: All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Solver: All</SelectItem>
+                <SelectItem value="false">IT Team</SelectItem>
+                <SelectItem value="true">External User</SelectItem>
+              </SelectContent>
+            </Select>
 
             <div className="flex items-center gap-1">
               <button
@@ -496,50 +613,38 @@ export default function AnalyticsDashboardPage() {
               </div>
 
               {!data || data.trend.length === 0 ? (
-                <div className="h-52 flex items-center justify-center text-xs text-slate-400">ไม่มีข้อมูลในช่วงเวลานี้</div>
+                <div className="h-56 flex items-center justify-center text-xs text-slate-400">ไม่มีข้อมูลในช่วงเวลานี้</div>
               ) : (
-                <div className="h-56 flex items-end gap-2 pt-6 pb-2 px-2 border-b border-slate-100 overflow-x-auto">
-                  {data.trend.map((item) => {
-                    const totalPct = item.total > 0 ? Math.max(Math.round((item.total / maxTrend) * 100), 10) : 0;
-                    const resolvedPct = item.resolved > 0 ? Math.max(Math.round((item.resolved / maxTrend) * 100), 10) : 0;
-                    return (
-                      <div key={item.date} className="flex-1 min-w-[44px] flex flex-col items-center gap-1.5">
-                        <span
-                          className={`text-[10px] font-mono font-semibold tabular-nums whitespace-nowrap ${
-                            item.total > 0 ? 'text-slate-700' : 'text-slate-300'
-                          }`}
-                        >
-                          {item.total}/{item.resolved}
-                        </span>
-                        <div className="w-full max-w-[52px] bg-slate-100/80 rounded-t-lg h-36 flex items-end justify-center gap-0.5 px-0.5 overflow-hidden">
-                          {item.total > 0 || item.resolved > 0 ? (
-                            <>
-                              <div
-                                className="flex-1 bg-sky-600 rounded-t-sm transition-colors"
-                                style={{ height: `${totalPct}%` }}
-                                title={`${item.date}: เข้าใหม่ ${item.total} (${item.high} High)`}
-                              />
-                              <div
-                                className="flex-1 bg-emerald-600 rounded-t-sm transition-colors"
-                                style={{ height: `${resolvedPct}%` }}
-                                title={`${item.date}: ปิดแล้ว ${item.resolved}`}
-                              />
-                            </>
-                          ) : (
-                            <div className="w-full h-1 bg-slate-200" title={`${item.date}: 0 cases`} />
-                          )}
-                        </div>
-                        <span className="text-[10px] font-mono tabular-nums text-slate-500 whitespace-nowrap max-w-[64px] text-center" title={item.label || item.date}>
-                          {item.label || item.date}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <ChartContainer config={TREND_CHART_CONFIG} className="h-60">
+                  <BarChart
+                    data={data.trend.map((t) => ({ ...t, displayLabel: t.label || t.date }))}
+                    margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                  >
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="displayLabel"
+                      tickLine={false}
+                      axisLine={false}
+                      tickMargin={8}
+                      fontSize={11}
+                    />
+                    <YAxis tickLine={false} axisLine={false} allowDecimals={false} fontSize={11} />
+                    <ChartTooltip
+                      content={
+                        <ChartTooltipContent
+                          formatter={(val) => `${val} เคส`}
+                        />
+                      }
+                    />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Bar dataKey="total" fill="var(--color-total)" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                    <Bar dataKey="resolved" fill="var(--color-resolved)" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                  </BarChart>
+                </ChartContainer>
               )}
             </div>
 
-            {/* Chart 2: Category Distribution */}
+            {/* Chart 2: Category Distribution (Donut PieChart + Legend) */}
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -549,43 +654,85 @@ export default function AnalyticsDashboardPage() {
                 <span className="material-symbols-outlined text-sky-600">pie_chart</span>
               </div>
 
-              <div className="space-y-3 pt-2">
-                {!data || data.byCategory.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">ไม่มีข้อมูลในช่วงเวลานี้</div>
-                ) : (
-                  data.byCategory.map((cat, idx) => {
-                    const barColor = cat.color || COLORS[idx % COLORS.length];
-                    return (
-                      <div key={cat.name} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <span className="font-semibold text-slate-800 flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: barColor }}
-                            />
-                            <span className="truncate">{cat.name}</span>
-                          </span>
-                          <span className="font-mono text-slate-600 shrink-0">
-                            <strong>{cat.count}</strong> เคส ({cat.percentage}%)
-                          </span>
-                        </div>
-                        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${Math.max(cat.percentage, 4)}%`,
-                              backgroundColor: barColor,
+              {!data || categoryChartData.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">ไม่มีข้อมูลในช่วงเวลานี้</div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <ChartContainer config={categoryChartConfig} className="h-52">
+                    <PieChart>
+                      <ChartTooltip
+                        content={
+                          <ChartTooltipContent
+                            hideLabel
+                            formatter={(val, _name, item) => {
+                              const pct = typeof item.payload?.percentage === 'number' ? item.payload.percentage : 0;
+                              return `${val} เคส (${pct}%)`;
                             }}
                           />
-                        </div>
+                        }
+                      />
+                      <Pie
+                        data={categoryChartData}
+                        dataKey="count"
+                        nameKey="name"
+                        innerRadius={52}
+                        outerRadius={82}
+                        paddingAngle={2}
+                        strokeWidth={2}
+                      >
+                        {categoryChartData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.fill} />
+                        ))}
+                        <Label
+                          content={({ viewBox }) => {
+                            if (viewBox && 'cx' in viewBox && 'cy' in viewBox) {
+                              return (
+                                <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
+                                  <tspan
+                                    x={viewBox.cx}
+                                    y={viewBox.cy}
+                                    className="fill-slate-900 text-2xl font-bold"
+                                  >
+                                    {totalCategoryCount}
+                                  </tspan>
+                                  <tspan
+                                    x={viewBox.cx}
+                                    y={(viewBox.cy || 0) + 18}
+                                    className="fill-slate-400 text-[11px]"
+                                  >
+                                    เคสทั้งหมด
+                                  </tspan>
+                                </text>
+                              );
+                            }
+                            return null;
+                          }}
+                        />
+                      </Pie>
+                    </PieChart>
+                  </ChartContainer>
+
+                  <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                    {categoryChartData.map((cat) => (
+                      <div key={cat.name} className="flex items-center justify-between text-xs gap-2">
+                        <span className="font-medium text-slate-700 flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: cat.fill }}
+                          />
+                          <span className="truncate">{cat.name}</span>
+                        </span>
+                        <span className="font-mono text-slate-600 shrink-0 tabular-nums">
+                          <strong>{cat.count}</strong> ({cat.percentage}%)
+                        </span>
                       </div>
-                    );
-                  })
-                )}
-              </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Chart 3: Top Departments (Expand / Collapse) */}
+            {/* Chart 3: Top Departments (Horizontal BarChart + Expand / Collapse) */}
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -600,31 +747,42 @@ export default function AnalyticsDashboardPage() {
                 <span className="material-symbols-outlined text-sky-600 shrink-0">apartment</span>
               </div>
 
-              <div className="space-y-3 pt-2">
-                {!data || data.byDepartment.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">ไม่มีข้อมูลในช่วงเวลานี้</div>
-                ) : (
-                  (showAllDepts ? data.byDepartment : data.byDepartment.slice(0, 5)).map((dept) => {
-                    const widthPct = Math.max(Math.round((dept.count / maxDept) * 100), 6);
-                    return (
-                      <div key={dept.department} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-800">{dept.department}</span>
-                          <span className="font-mono text-sky-700 font-bold">
-                            {dept.count} เคส ({dept.percentage}%)
-                          </span>
-                        </div>
-                        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-indigo-500 rounded-full transition-all"
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+              {!data || visibleDepts.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">ไม่มีข้อมูลในช่วงเวลานี้</div>
+              ) : (
+                <ChartContainer
+                  config={DEPT_CHART_CONFIG}
+                  style={{ height: Math.max(180, visibleDepts.length * 36) }}
+                >
+                  <BarChart
+                    data={visibleDepts}
+                    layout="vertical"
+                    margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+                  >
+                    <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                    <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} />
+                    <YAxis
+                      type="category"
+                      dataKey="department"
+                      width={110}
+                      tickLine={false}
+                      axisLine={false}
+                      fontSize={11}
+                    />
+                    <ChartTooltip
+                      content={
+                        <ChartTooltipContent
+                          formatter={(val, _name, item) => {
+                            const pct = typeof item.payload?.percentage === 'number' ? item.payload.percentage : 0;
+                            return `${val} เคส (${pct}%)`;
+                          }}
+                        />
+                      }
+                    />
+                    <Bar dataKey="count" fill="var(--color-count)" radius={[0, 6, 6, 0]} barSize={18} />
+                  </BarChart>
+                </ChartContainer>
+              )}
 
               {data && data.byDepartment.length > 5 && (
                 <div className="pt-2 border-t border-slate-100 flex justify-center">
@@ -659,14 +817,23 @@ export default function AnalyticsDashboardPage() {
                 <span className="material-symbols-outlined text-sky-600">task_alt</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                {data?.byStatus.map((st) => (
-                  <div key={st.status} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700">{st.status}</span>
-                    <span className="text-lg font-mono font-bold text-sky-700">{st.count}</span>
-                  </div>
-                ))}
-              </div>
+              {!data || data.byStatus.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">ไม่มีข้อมูลในช่วงเวลานี้</div>
+              ) : (
+                <ChartContainer config={STATUS_CHART_CONFIG} className="h-44">
+                  <BarChart data={data.byStatus} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis dataKey="status" tickLine={false} axisLine={false} fontSize={10} />
+                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} />
+                    <ChartTooltip content={<ChartTooltipContent formatter={(val) => `${val} เคส`} />} />
+                    <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={38}>
+                      {data.byStatus.map((st) => (
+                        <Cell key={st.status} fill={STATUS_COLORS[st.status] || '#0284c7'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ChartContainer>
+              )}
 
               <div className="pt-2 border-t border-slate-100 space-y-2">
                 <div className="text-xs font-semibold text-slate-700">สัดส่วนตามระดับความเร่งด่วน (Urgency Mix)</div>
@@ -728,22 +895,39 @@ export default function AnalyticsDashboardPage() {
                 {!data || data.mttrByCategory.length === 0 ? (
                   <div className="py-6 text-center text-xs text-slate-400">ยังไม่มีข้อมูลปิดเคสที่มีเวลาอ้างอิง</div>
                 ) : (
-                  data.mttrByCategory.map((c) => {
-                    const pct = c.avgMins > 0 ? Math.max(Math.round((c.avgMins / maxMttrCat) * 100), 6) : 4;
-                    return (
-                      <div key={c.category} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-slate-800">{c.category}</span>
-                          <span className="font-mono text-sky-700 font-semibold">
-                            {formatMins(c.avgMins)} <span className="text-slate-400 font-normal">({c.count})</span>
-                          </span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div className="h-full bg-sky-500 rounded-full" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })
+                  <ChartContainer
+                    config={MTTR_CHART_CONFIG}
+                    style={{ height: Math.max(160, data.mttrByCategory.length * 34) }}
+                  >
+                    <BarChart
+                      data={data.mttrByCategory}
+                      layout="vertical"
+                      margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+                    >
+                      <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                      <XAxis type="number" tickLine={false} axisLine={false} fontSize={11} />
+                      <YAxis
+                        type="category"
+                        dataKey="category"
+                        width={110}
+                        tickLine={false}
+                        axisLine={false}
+                        fontSize={11}
+                      />
+                      <ChartTooltip
+                        content={
+                          <ChartTooltipContent
+                            formatter={(val, _name, item) => {
+                              const mins = Number(val) || 0;
+                              const cnt = typeof item.payload?.count === 'number' ? item.payload.count : 0;
+                              return `${formatMins(mins)} (${cnt} เคส)`;
+                            }}
+                          />
+                        }
+                      />
+                      <Bar dataKey="avgMins" fill="var(--color-avgMins)" radius={[0, 6, 6, 0]} barSize={18} />
+                    </BarChart>
+                  </ChartContainer>
                 )}
               </div>
             </div>
@@ -774,32 +958,37 @@ export default function AnalyticsDashboardPage() {
                   ไม่มีเคสเปิดค้างในช่วงตัวกรองที่เลือก
                 </div>
               ) : (
-                <div className="space-y-3 pt-2">
-                  {(data?.backlogAging || []).map((b) => {
-                    const pct = totalBacklogAging > 0 ? Math.round((b.count / totalBacklogAging) * 100) : 0;
-                    const isOverdue = b.key === 'over_7d' && b.count > 0;
-                    return (
-                      <div key={b.key} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className={`font-semibold ${isOverdue ? 'text-rose-700' : 'text-slate-700'}`}>
-                            {b.label}
-                          </span>
-                          <span className={`font-mono font-semibold tabular-nums ${isOverdue ? 'text-rose-600' : 'text-slate-700'}`}>
-                            {b.count} เคส ({pct}%)
-                          </span>
-                        </div>
-                        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-colors ${
-                              isOverdue ? 'bg-rose-500' : b.key === '4_7d' ? 'bg-amber-500' : 'bg-sky-500'
-                            }`}
-                            style={{ width: `${b.count > 0 ? Math.max(pct, 6) : 0}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <ChartContainer config={BACKLOG_CHART_CONFIG} className="h-48">
+                  <BarChart
+                    data={data?.backlogAging || []}
+                    margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                  >
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
+                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} />
+                    <ChartTooltip
+                      content={
+                        <ChartTooltipContent
+                          formatter={(val) => {
+                            const n = Number(val) || 0;
+                            const pct = totalBacklogAging > 0 ? Math.round((n / totalBacklogAging) * 100) : 0;
+                            return `${n} เคส (${pct}%)`;
+                          }}
+                        />
+                      }
+                    />
+                    <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                      {(data?.backlogAging || []).map((b) => (
+                        <Cell
+                          key={b.key}
+                          fill={
+                            b.key === 'over_7d' ? '#f43f5e' : b.key === '4_7d' ? '#f59e0b' : '#0284c7'
+                          }
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ChartContainer>
               )}
             </div>
           </div>

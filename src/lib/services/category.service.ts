@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { IncidentServiceError } from './incident-errors';
+import { isValidCategoryIcon } from '@/lib/category-icons';
 
 function buildCategorySlug(name: string): string {
   const raw = name
@@ -29,10 +30,12 @@ export class CategoryService {
     slug?: string;
     description?: string;
     color?: string;
+    icon?: string | null;
   }) {
     const cleanName = data.name.trim();
     if (!cleanName) throw new IncidentServiceError('Category name is required', 400);
     const slug = data.slug?.trim() || buildCategorySlug(cleanName);
+    const cleanIcon = data.icon?.trim() || null;
 
     return prisma.category.create({
       data: {
@@ -40,6 +43,7 @@ export class CategoryService {
         slug,
         description: data.description?.trim(),
         color: data.color || '#0284c7',
+        icon: cleanIcon && isValidCategoryIcon(cleanIcon) ? cleanIcon : null,
       },
     });
   }
@@ -50,6 +54,7 @@ export class CategoryService {
       name?: string;
       description?: string | null;
       color?: string;
+      icon?: string | null;
       isActive?: boolean;
     }
   ) {
@@ -63,6 +68,7 @@ export class CategoryService {
       slug?: string;
       description?: string | null;
       color?: string;
+      icon?: string | null;
       isActive?: boolean;
     } = {};
 
@@ -94,6 +100,10 @@ export class CategoryService {
     if (data.color !== undefined) {
       const hex = data.color.trim();
       updateData.color = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#0284c7';
+    }
+    if (data.icon !== undefined) {
+      const cleanIcon = data.icon?.trim() || null;
+      updateData.icon = cleanIcon && isValidCategoryIcon(cleanIcon) ? cleanIcon : null;
     }
     if (data.isActive !== undefined) {
       updateData.isActive = Boolean(data.isActive);

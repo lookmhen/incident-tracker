@@ -6,6 +6,7 @@ import ManageRootCausesModal, {
   DEFAULT_ROOT_CAUSE_TREE,
   type RootCauseNode,
 } from '@/components/ManageRootCausesModal';
+import { CATEGORY_ICON_PRESETS, resolveCategoryIcon } from '@/lib/category-icons';
 
 interface IncidentRecord {
   id: string;
@@ -34,6 +35,7 @@ interface CategoryItem {
   slug: string;
   description: string | null;
   color: string | null;
+  icon?: string | null;
   isActive: boolean;
 }
 
@@ -85,11 +87,13 @@ export default function AdminDashboardPage() {
   const [newCatName, setNewCatName] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
   const [newCatColor, setNewCatColor] = useState('#0284c7');
+  const [newCatIcon, setNewCatIcon] = useState('support_agent');
   const [isCreatingCat, setIsCreatingCat] = useState(false);
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [editCatName, setEditCatName] = useState('');
   const [editCatDesc, setEditCatDesc] = useState('');
   const [editCatColor, setEditCatColor] = useState('#0284c7');
+  const [editCatIcon, setEditCatIcon] = useState('support_agent');
   const [isSavingCat, setIsSavingCat] = useState(false);
   const [catError, setCatError] = useState<string | null>(null);
 
@@ -248,11 +252,13 @@ export default function AdminDashboardPage() {
           name: newCatName.trim(),
           description: newCatDesc.trim(),
           color: newCatColor,
+          icon: newCatIcon,
         }),
       });
       if (res.ok) {
         setNewCatName('');
         setNewCatDesc('');
+        setNewCatIcon('support_agent');
         fetchCategories();
       } else {
         const err = await res.json().catch(() => ({}));
@@ -278,6 +284,7 @@ export default function AdminDashboardPage() {
           name: editCatName.trim(),
           description: editCatDesc.trim(),
           color: editCatColor,
+          icon: editCatIcon,
         }),
       });
       if (res.ok) {
@@ -1022,6 +1029,26 @@ export default function AdminDashboardPage() {
                       placeholder="Description (Optional)"
                       className="w-full px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:border-sky-500"
                     />
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-medium text-slate-500">Icon Preset</div>
+                      <div className="grid grid-cols-9 gap-1">
+                        {CATEGORY_ICON_PRESETS.map((preset) => (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            title={preset.label}
+                            onClick={() => setEditCatIcon(preset.name)}
+                            className={`h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                              editCatIcon === preset.name
+                                ? 'bg-sky-600 border-sky-600 text-white'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[16px]">{preset.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <div className="flex justify-end gap-1.5">
                       <button
                         type="button"
@@ -1050,7 +1077,12 @@ export default function AdminDashboardPage() {
                     className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: cat.color || '#0284c7' }}></span>
+                      <span
+                        className="material-symbols-outlined text-[16px] shrink-0"
+                        style={{ color: cat.color || '#0284c7' }}
+                      >
+                        {resolveCategoryIcon(cat)}
+                      </span>
                       <span className="font-semibold text-slate-900 truncate">{cat.name}</span>
                       {cat.description && <span className="text-slate-500 text-[11px] truncate max-w-[180px]">({cat.description})</span>}
                     </div>
@@ -1062,6 +1094,7 @@ export default function AdminDashboardPage() {
                           setEditCatName(cat.name);
                           setEditCatDesc(cat.description || '');
                           setEditCatColor(cat.color || '#0284c7');
+                          setEditCatIcon(resolveCategoryIcon(cat));
                           setCatError(null);
                         }}
                         className="text-slate-400 hover:text-sky-600 p-1 rounded cursor-pointer"
@@ -1106,6 +1139,26 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setNewCatColor(e.target.value)}
                     className="h-8 w-full rounded-lg border border-slate-200 cursor-pointer"
                   />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-medium text-slate-700">Icon Preset</label>
+                <div className="grid grid-cols-9 gap-1.5">
+                  {CATEGORY_ICON_PRESETS.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      title={preset.label}
+                      onClick={() => setNewCatIcon(preset.name)}
+                      className={`h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                        newCatIcon === preset.name
+                          ? 'bg-sky-600 border-sky-600 text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[17px]">{preset.name}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
               <div className="flex flex-col gap-1">

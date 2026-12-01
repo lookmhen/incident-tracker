@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import ManageRootCausesModal, { type RootCauseNode } from '@/components/ManageRootCausesModal';
+import { resolveCategoryIcon } from '@/lib/category-icons';
 import type { CategoryItem, IncidentDetail } from './types';
 
 interface TriageSelectorsCardProps {
@@ -154,13 +155,7 @@ export default function TriageSelectorsCard({
               >
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: catColor }} />
                 <span className="material-symbols-outlined text-[18px]" style={{ color: catColor }}>
-                  {cat.slug.includes('sap')
-                    ? 'database'
-                    : cat.slug.includes('net')
-                    ? 'lan'
-                    : cat.slug.includes('interface')
-                    ? 'hub'
-                    : 'support_agent'}
+                  {resolveCategoryIcon(cat)}
                 </span>
                 <span className="truncate">{cat.name}</span>
               </button>

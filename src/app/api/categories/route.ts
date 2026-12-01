@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
       name: body.name,
       description: body.description,
       color: body.color,
+      icon: body.icon,
       slug: body.slug,
     });
 

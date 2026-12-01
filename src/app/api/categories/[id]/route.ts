@@ -15,6 +15,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       name: body.name,
       description: body.description,
       color: body.color,
+      icon: body.icon,
       isActive: body.isActive,
     });
 

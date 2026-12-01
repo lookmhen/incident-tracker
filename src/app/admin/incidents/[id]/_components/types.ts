@@ -60,6 +60,7 @@ export interface CategoryItem {
   name: string;
   slug: string;
   color: string | null;
+  icon?: string | null;
 }
 
 export interface CurrentAdminUser {

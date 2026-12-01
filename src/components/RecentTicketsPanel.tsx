@@ -118,14 +118,14 @@ export default function RecentTicketsPanel({
   const renderCards = (asGrid = false) => {
     if (loading && tickets.length === 0) {
       return (
-        <div className="py-6 text-center text-xs text-slate-400">กำลังโหลดเคสของเครื่องนี้...</div>
+        <div className="py-6 text-center text-xs text-slate-400">กำลังโหลดประวัติเคสที่เคยแจ้ง...</div>
       );
     }
     if (tickets.length === 0) {
       return (
         <div className="py-6 px-3 text-center space-y-1">
           <span className="material-symbols-outlined text-[24px] text-slate-300">inbox</span>
-          <p className="text-xs text-slate-500 font-medium">ยังไม่มีเคสที่แจ้งจากเครื่องนี้</p>
+          <p className="text-xs text-slate-500 font-medium">ยังไม่มีประวัติเคสที่เคยแจ้ง</p>
           <p className="text-[11px] text-slate-400">
             เมื่อแจ้งปัญหา ระบบจะจำเลขเคสไว้ที่นี่อัตโนมัติ
           </p>
@@ -160,8 +160,8 @@ export default function RecentTicketsPanel({
                   <button
                     type="button"
                     onClick={(e) => handleRemove(e, t.ticketNo)}
-                    title="นำออกจากรายการเครื่องนี้"
-                    aria-label={`ลบ ${t.ticketNo} ออกจากรายการเครื่องนี้`}
+                    title="นำออกจากประวัติ"
+                    aria-label={`ลบ ${t.ticketNo} ออกจากประวัติ`}
                     className="p-0.5 rounded text-slate-300 hover:text-slate-600 hover:bg-slate-100 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[14px]">close</span>
@@ -193,7 +193,7 @@ export default function RecentTicketsPanel({
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px] text-sky-600">history</span>
             <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-              เคสที่แจ้งจากเครื่องนี้ ({tickets.length})
+              ประวัติเคสที่เคยแจ้ง ({tickets.length})
             </h2>
           </div>
           <div className="flex items-center gap-2">
@@ -235,7 +235,7 @@ export default function RecentTicketsPanel({
         >
           <span className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px] text-sky-600">history</span>
-            <span>เคสของเครื่องนี้</span>
+            <span>ประวัติเคสที่เคยแจ้ง</span>
             <span className="px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-mono">
               {tickets.length}
             </span>
@@ -275,8 +275,8 @@ export default function RecentTicketsPanel({
             <button
               type="button"
               onClick={toggleCollapse}
-              title="ขยายแถบเคสของเครื่องนี้"
-              aria-label="ขยายแถบเคสของเครื่องนี้"
+              title="ขยายแถบประวัติเคสที่เคยแจ้ง"
+              aria-label="ขยายแถบประวัติเคสที่เคยแจ้ง"
               className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]">chevron_right</span>
@@ -284,7 +284,7 @@ export default function RecentTicketsPanel({
             <button
               type="button"
               onClick={toggleCollapse}
-              title={`เคสของเครื่องนี้ (${tickets.length})`}
+              title={`ประวัติเคสที่เคยแจ้ง (${tickets.length})`}
               className="flex flex-col items-center gap-1 text-slate-500 hover:text-sky-700 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">history</span>
@@ -302,7 +302,7 @@ export default function RecentTicketsPanel({
               <div className="flex items-center gap-2 min-w-0">
                 <span className="material-symbols-outlined text-[18px] text-sky-600 shrink-0">history</span>
                 <span className="text-xs font-semibold text-slate-900 truncate">
-                  เคสของเครื่องนี้ ({tickets.length})
+                  ประวัติเคสที่เคยแจ้ง ({tickets.length})
                 </span>
               </div>
               <div className="flex items-center gap-1 shrink-0">

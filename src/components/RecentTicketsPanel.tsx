@@ -127,7 +127,7 @@ export default function RecentTicketsPanel({
           <span className="material-symbols-outlined text-[24px] text-slate-300">inbox</span>
           <p className="text-xs text-slate-500 font-medium">ยังไม่มีเคสที่แจ้งจากเครื่องนี้</p>
           <p className="text-[11px] text-slate-400">
-            เมื่อแจ้งปัญหา ระบบจะจำเลขเคสไว้ที่นี่อัตโนมัติ (ไม่แสดงชื่อ/เบอร์)
+            เมื่อแจ้งปัญหา ระบบจะจำเลขเคสไว้ที่นี่อัตโนมัติ
           </p>
         </div>
       );
@@ -249,7 +249,7 @@ export default function RecentTicketsPanel({
           <div className="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
             {tickets.length > 0 && (
               <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>คลิกที่เคสเพื่อดูรายละเอียด (ไม่แสดงชื่อ/เบอร์)</span>
+                <span>คลิกที่เคสเพื่อดูรายละเอียด</span>
                 <button
                   type="button"
                   onClick={handleClearAll}

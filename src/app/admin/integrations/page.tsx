@@ -81,7 +81,7 @@ export default function IntegrationsSecurityHubPage() {
   // Code Snippets Selection & Collapse state
   const [codeExpanded, setCodeExpanded] = useState(true);
   const [selectedEndpointId, setSelectedEndpointId] = useState<string>('mcp');
-  const [codeLang, setCodeLang] = useState<'curl' | 'python' | 'js' | 'mcp'>('mcp');
+  const [codeLang, setCodeLang] = useState<'curl' | 'python' | 'js' | 'php' | 'mcp'>('mcp');
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
@@ -499,7 +499,7 @@ export default function IntegrationsSecurityHubPage() {
   const selectedEndpoint =
     readOnlyApiEndpoints.find((ep) => ep.id === selectedEndpointId) || readOnlyApiEndpoints[0];
 
-  const activeCodeLang: 'curl' | 'python' | 'js' | 'mcp' =
+  const activeCodeLang: 'curl' | 'python' | 'js' | 'php' | 'mcp' =
     selectedEndpoint.id !== 'mcp' && codeLang === 'mcp' ? 'curl' : codeLang;
 
   const getSnippetCode = () => {
@@ -529,6 +529,9 @@ export default function IntegrationsSecurityHubPage() {
       if (activeCodeLang === 'python') {
         return `import requests\n\nheaders = {\n    "Content-Type": "application/json",\n    "Accept": "application/json, text/event-stream",\n    "x-api-key": "${key}",\n}\npayload = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}\nres = requests.post("${url}", headers=headers, json=payload)\nprint(res.json())`;
       }
+      if (activeCodeLang === 'php') {
+        return `<?php\n$ch = curl_init("${url}");\ncurl_setopt_array($ch, [\n  CURLOPT_POST => true,\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_HTTPHEADER => [\n    "Content-Type: application/json",\n    "Accept: application/json, text/event-stream",\n    "x-api-key: ${key}",\n  ],\n  CURLOPT_POSTFIELDS => json_encode(["jsonrpc" => "2.0", "id" => 1, "method" => "tools/list", "params" => (object)[]]),\n]);\n$response = curl_exec($ch);\ncurl_close($ch);\nprint_r(json_decode($response, true));`;
+      }
       return `const res = await fetch("${url}", {\n  method: "POST",\n  headers: {\n    "Content-Type": "application/json",\n    "Accept": "application/json, text/event-stream",\n    "x-api-key": "${key}",\n  },\n  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),\n});\nconst data = await res.json();`;
     }
 
@@ -542,6 +545,11 @@ export default function IntegrationsSecurityHubPage() {
       return needsKey
         ? `import requests\n\nheaders = {"x-api-key": "${key}"}\nres = requests.get("${url}", headers=headers)\nprint(res.${isMarkdown ? 'text' : 'json()'})`
         : `import requests\n\nres = requests.get("${url}")\nprint(res.json())`;
+    }
+    if (activeCodeLang === 'php') {
+      const headerOpt = needsKey ? `\n  CURLOPT_HTTPHEADER => ["x-api-key: ${key}"],` : '';
+      const outputLine = isMarkdown ? 'echo $response;' : 'print_r(json_decode($response, true));';
+      return `<?php\n$ch = curl_init("${url}");\ncurl_setopt_array($ch, [\n  CURLOPT_RETURNTRANSFER => true,${headerOpt}\n]);\n$response = curl_exec($ch);\ncurl_close($ch);\n${outputLine}`;
     }
     return needsKey
       ? `const res = await fetch("${url}", {\n  headers: { "x-api-key": "${key}" },\n});\nconst data = await res.${isMarkdown ? 'text()' : 'json()'};`
@@ -1190,6 +1198,7 @@ export default function IntegrationsSecurityHubPage() {
                           { id: 'curl' as const, label: 'cURL' },
                           { id: 'python' as const, label: 'Python' },
                           { id: 'js' as const, label: 'JavaScript' },
+                          { id: 'php' as const, label: 'PHP' },
                         ].map((tab) => (
                           <button
                             key={tab.id}
